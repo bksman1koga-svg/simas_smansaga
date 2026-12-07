@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SMDS – Sistem Informasi Manajemen Siswa</title>
+<title>SIMAS – Sistem Informasi Manajemen Siswa</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="config.js"></script>
@@ -136,18 +136,18 @@ let Q={};
 function tbl(k){const m=M[k],q=(Q[k]||'').toLowerCase();
  let rows=DB[k].filter(r=>k=='siswa'?sfilt(r,q):k=='guru'?(!q||(r.nama+' '+r.nip).toLowerCase().includes(q)||String(r.nip).replace(/\s/g,'').includes(q.replace(/\s/g,''))):(!q||(JSON.stringify(r)+(sis(r.siswa).nama||'')).toLowerCase().includes(q)));
  rows.sort((a,b)=>k=='siswa'?(a.kelas+a.nama).localeCompare(b.kelas+b.nama):(b.tanggal||b.nama||'').localeCompare(a.tanggal||a.nama||''));
- return `<div class="tools np"><input id="q" placeholder="${k=='siswa'?'Cari nama atau kelas…':k=='guru'?'Cari nama atau NIP…':'Cari…'}" value="${esc(Q[k]||'')}"><button onclick="bukaForm('${k}')">+ Tambah ${k=='pos'||k=='neg'||k=='pres'?'Catatan':'Data'}</button>${k=='siswa'?`<button class="g" onclick="imp('siswa')">Impor Excel</button>${sx()}`:''}${k=='guru'?`<button class="g" onclick="imp('guru')">Impor Excel</button><button class="g" onclick="xlsK()">Ekspor Excel</button>${DB.guru.length?'<button class="d" style="background:#DC262622" onclick="delAllGuru()">🗑 Hapus Semua</button>':''}`:''}</div>
- <div class="tw"><table><thead><tr><th>No</th>${m.c.map(c=>`<th>${colName(c,k)}</th>`).join('')}<th class="np">Aksi</th></tr></thead><tbody>
- ${rows.map((r,i)=>`<tr><td>${i+1}</td>${m.c.map(c=>`<td>${cell(k,c,r)}</td>`).join('')}<td class="np" style="white-space:nowrap"><button class="g s" onclick="bukaForm('${k}','${r.id}')">Ubah</button><button class="d" onclick="del('${k}','${r.id}')">Hapus</button></td></tr>`).join('')||`<tr><td colspan="12" class="empty">Belum ada data.</td></tr>`}</tbody></table></div>`}
+ return `<div class="tools np"><input id="q" placeholder="${k=='siswa'?'Cari nama atau kelas…':k=='guru'?'Cari nama atau NIP…':'Cari…'}" value="${esc(Q[k]||'')}">${canW(k)?`<button onclick="bukaForm('${k}')">+ Tambah ${k=='pos'||k=='neg'||k=='pres'?'Catatan':'Data'}</button>`:''}${k=='siswa'?`${canW('siswa')?'<button class="g" onclick="imp(\'siswa\')">Impor Excel</button>':''}${sx()}`:''}${k=='guru'?`<button class="g" onclick="imp('guru')">Impor Excel</button><button class="g" onclick="xlsK()">Ekspor Excel</button>${DB.guru.length?'<button class="d" style="background:#DC262622" onclick="delAllGuru()">🗑 Hapus Semua</button>':''}`:''}</div>
+ <div class="tw"><table><thead><tr><th>No</th>${m.c.map(c=>`<th>${colName(c,k)}</th>`).join('')}${canW(k)?'<th class="np">Aksi</th>':''}</tr></thead><tbody>
+ ${rows.map((r,i)=>`<tr><td>${i+1}</td>${m.c.map(c=>`<td>${cell(k,c,r)}</td>`).join('')}${canW(k)?`<td class="np" style="white-space:nowrap"><button class="g s" onclick="bukaForm('${k}','${r.id}')">Ubah</button>${canDel(k)?`<button class="d" onclick="del('${k}','${r.id}')">Hapus</button>`:''}</td>`:''}</tr>`).join('')||`<tr><td colspan="12" class="empty">Belum ada data.</td></tr>`}</tbody></table></div>`}
 function lvl(k){k=String(k||'').trim().toUpperCase();let m=k.match(/^(XII|XI|X)(?![IVX])/);if(m)return {X:10,XI:11,XII:12}[m[1]];m=k.match(/^(10|11|12)(?!\d)/);return m?+m[1]:0}
 const sfilt=(r,q)=>(!q||[r.nama,r.kelas,r.nis,r.nisn].join(' ').toLowerCase().includes(q))&&(!Q.lv||lvl(r.kelas)==Q.lv)&&(!Q.tp||r.tp==Q.tp);
 function sx(){const tps=[...new Set(DB.siswa.map(s=>s.tp).filter(Boolean))].sort().reverse(),n=DB.siswa.filter(r=>sfilt(r,'')).length;
- return `<select onchange="Q.lv=this.value;route()"><option value="">Semua tingkat</option>${[10,11,12].map(v=>`<option value="${v}" ${Q.lv==v?'selected':''}>Kelas ${v}</option>`).join('')}</select><select onchange="Q.tp=this.value;route()"><option value="">Semua Tahun Pelajaran</option>${tps.map(t=>`<option ${t==Q.tp?'selected':''}>${esc(t)}</option>`).join('')}</select>${Q.lv?`<button class="d" style="background:#DC262622" onclick="delLv()">🗑 Hapus semua Kelas ${Q.lv}${Q.tp?' ('+esc(Q.tp)+')':''} · ${n} siswa</button>`:''}`}
+ return `<select onchange="Q.lv=this.value;route()"><option value="">Semua tingkat</option>${[10,11,12].map(v=>`<option value="${v}" ${Q.lv==v?'selected':''}>Kelas ${v}</option>`).join('')}</select><select onchange="Q.tp=this.value;route()"><option value="">Semua Tahun Pelajaran</option>${tps.map(t=>`<option ${t==Q.tp?'selected':''}>${esc(t)}</option>`).join('')}</select>${Q.lv&&isAdm()?`<button class="d" style="background:#DC262622" onclick="delLv()">🗑 Hapus semua Kelas ${Q.lv}${Q.tp?' ('+esc(Q.tp)+')':''} · ${n} siswa</button>`:''}`}
 function delLv(){const ids=DB.siswa.filter(r=>sfilt(r,'')).map(r=>r.id);if(!ids.length)return toast('Tidak ada siswa yang cocok');
  ask(`Hapus ${ids.length} siswa Kelas ${Q.lv}${Q.tp?' (TP '+esc(Q.tp)+')':''} beserta seluruh riwayat konseling, catatan, dan pembinaannya?`,()=>{DB.siswa=DB.siswa.filter(x=>!ids.includes(x.id));['konseling','pos','neg','pres','bina','jadwal'].forEach(t=>DB[t]=DB[t].filter(x=>!ids.includes(x.siswa)));save();Q.lv='';route();toast(ids.length+' siswa dihapus')})}
 function bindQ(k){$('#q').oninput=e=>{Q[k]=e.target.value;const p=e.target.selectionStart;route();const i=$('#q');i.focus();i.setSelectionRange(p,p)}}
 function pg(k){$('#app').innerHTML=`<h2>${M[k].t}</h2><p class="sub">${DB[k].length} data tersimpan</p>`+tbl(k);bindQ(k)}
-function bukaForm(k,id){const m=M[k],r=id?DB[k].find(x=>x.id==id):{tanggal:today(),tp:curTP()};
+function bukaForm(k,id){if(!canW(k)){toast('Anda tidak memiliki akses untuk menu ini');return}const m=M[k],r=id?DB[k].find(x=>x.id==id):{tanggal:today(),tp:curTP()};
  if(m.f.some(f=>f[2]=='sis')&&!DB.siswa.length){toast('Tambahkan data siswa terlebih dahulu');return}
  const L=k=='pos'?DB.mp:k=='pres'?DB.mpr:DB.mn;
  const inp=([n,l,t,o])=>{const v=r[n]??'';let h;
@@ -162,7 +162,7 @@ function bukaForm(k,id){const m=M[k],r=id?DB[k].find(x=>x.id==id):{tanggal:today
  const fm=$('#fm');if(fm.elements.jenis)fm.elements.jenis.oninput=e=>{const x=L.find(y=>y.nama==e.target.value);if(x)fm.elements.poin.value=x.poin};
  fm.onsubmit=e=>{const fd=new FormData(e.target),o=Object.fromEntries(fd);m.f.filter(f=>f[2]=='multi').forEach(f=>o[f[0]]=fd.getAll(f[0]).join(', '));if(id)Object.assign(r,o);else DB[k].push({id:uid(),...o});save();route()}}
 function ask(m,fn,lbl='Ya, hapus'){dlg.innerHTML=`<h3>${m}</h3><div class="row"><button class="g" onclick="dlg.close()">Batal</button><button id="yes" style="background:var(--er)">${lbl}</button></div>`;dlg.showModal();$('#yes').onclick=()=>{dlg.close();fn()}}
-function del(k,id){ask('Hapus data ini?',()=>{DB[k]=DB[k].filter(x=>x.id!=id);if(k=='siswa')['konseling','pos','neg','pres','bina','jadwal'].forEach(t=>DB[t]=DB[t].filter(x=>x.siswa!=id));save();route()})}
+function del(k,id){if(!canDel(k)){toast('Hanya admin yang dapat menghapus data ini');return}ask('Hapus data ini?',()=>{DB[k]=DB[k].filter(x=>x.id!=id);if(k=='siswa')['konseling','pos','neg','pres','bina','jadwal'].forEach(t=>DB[t]=DB[t].filter(x=>x.siswa!=id));save();route()})}
 function prof(id){const s=sis(id),K=DB.konseling.filter(x=>x.siswa==id),P=DB.pos.filter(x=>x.siswa==id),PR=DB.pres.filter(x=>x.siswa==id),B=DB.bina.filter(x=>x.siswa==id),N=DB.neg.filter(x=>x.siswa==id),ps=psy(id);
  dlg.innerHTML=`<h2>${esc(s.nama)}</h2><p class="sub">Kelas ${esc(s.kelas)} · NIS ${esc(s.nis)} · NISN ${esc(s.nisn)} · ${esc(s.jk)}<br>Ayah: ${esc(s.ayah||'-')} (${esc(s.hpayah||'-')})<br>Ibu: ${esc(s.ibu||'-')} (${esc(s.hpibu||'-')})<br>${esc(s.alamat||'')}</p>
  <p><span class="bd ok">+${pp(id)} positif</span> <span class="bd wr">★${pr(id)} prestasi</span> <span class="bd er">−${pn(id)} negatif</span> <span class="bd ${ps[1]}">${ps[0]}</span></p>
@@ -186,9 +186,9 @@ function dash(){const ym=today().slice(0,7),K=DB.konseling,
  <div class="card"><h3>Jadwal mendatang</h3>${up.slice(0,5).map(x=>`<p style="margin:6px 0"><b>${dt(x.tanggal)} ${esc(x.waktu)}</b> · ${esc(sis(x.siswa).nama)}<br><small>${esc(x.perlu)}</small></p>`).join('')||'<p class="sub">Tidak ada.</p>'}</div>
  <div class="card"><h3>Kasus perlu tindak lanjut</h3>${tl.slice(0,5).map(x=>`<p style="margin:6px 0">${esc(sis(x.siswa).nama)} · ${badge(x.status)}<br><small>${esc(x.masalah)}</small></p>`).join('')||'<p class="sub">Tidak ada.</p>'}</div>
  <div class="card"><h3>Poin pelanggaran tertinggi</h3>${top.map(s=>`<p style="margin:6px 0">${esc(s.nama)} <small>${esc(s.kelas)}</small> <span class="bd ${s.p>=50?'er':'wr'}">−${s.p}</span></p>`).join('')||'<p class="sub">Tidak ada.</p>'}</div></div>`}
-function cat(){const t=Q.cs||'pos',T=[['pos','Perilaku Positif'],['neg','Perilaku Negatif'],['pres','Poin Prestasi'],['rek','Rekapitulasi'],['gra','Grafik Analisis'],['pen','Pengaturan']];
+function cat(){const t=Q.cs||'pos',T=[['pos','Perilaku Positif'],['neg','Perilaku Negatif'],['pres','Poin Prestasi'],['rek','Rekapitulasi'],['gra','Grafik Analisis'],['pen','Pengaturan']].filter(x=>x[0]!='pen'||isBK());
  $('#app').innerHTML=`<h2>Catatan Siswa</h2><p class="sub">Pencatatan perilaku positif dan negatif siswa beserta poinnya</p><div class="tabs np">${T.map(x=>`<button class="${t==x[0]?'on':''}" onclick="Q.cs='${x[0]}';route()">${x[1]}</button>`).join('')}</div><div id="cb"></div>`;
- ({pos:()=>{$('#cb').innerHTML=tbl('pos');bindQ('pos')},neg:()=>{$('#cb').innerHTML=tbl('neg');bindQ('neg')},pres:()=>{$('#cb').innerHTML=tbl('pres');bindQ('pres')},rek,gra,pen})[t]()}
+ ({pos:()=>{$('#cb').innerHTML=tbl('pos');bindQ('pos')},neg:()=>{$('#cb').innerHTML=tbl('neg');bindQ('neg')},pres:()=>{$('#cb').innerHTML=tbl('pres');bindQ('pres')},rek,gra,pen})[t=='pen'&&!isBK()?'pos':t]()}
 function rek(){const f=Q.rk||'',S=DB.siswa.filter(s=>!f||s.kelas==f).sort((a,b)=>(a.kelas+a.nama).localeCompare(b.kelas+b.nama));
  $('#cb').innerHTML=`<div class="tools np"><select onchange="Q.rk=this.value;rek()"><option value="">Semua kelas</option>${kls().map(k=>`<option ${k==f?'selected':''}>${esc(k)}</option>`).join('')}</select></div>
  <div class="tw"><table><thead><tr><th>No</th><th>Nama</th><th>Kelas</th><th>Poin Positif</th><th>Poin Prestasi</th><th>Poin Negatif</th><th>Status Psikologis</th></tr></thead><tbody>${S.map((s,i)=>{const p=psy(s.id);return `<tr><td>${i+1}</td><td><a class="lk" onclick="prof('${s.id}')">${esc(s.nama)}</a></td><td>${esc(s.kelas)}</td><td><span class="bd ok">+${pp(s.id)}</span></td><td><span class="bd wr">★${pr(s.id)}</span></td><td><span class="bd er">−${pn(s.id)}</span></td><td><span class="bd ${p[1]}">${p[0]}</span></td></tr>`}).join('')||'<tr><td colspan="7" class="empty">Belum ada siswa.</td></tr>'}</tbody></table></div>
@@ -213,11 +213,11 @@ function imp(k){const s=k=='siswa',g=k=='guru';dlg.innerHTML=`<h3>${s?'Impor Dat
 const gl=g=>{const t=String(g.status||'').split(', ').filter(Boolean);return t.includes('Guru BK')?'Guru BK':t[0]||'Guru BK'};
 const gopt=v=>DB.guru.map(x=>`<option value="${x.id}" ${x.id==v?'selected':''}>${esc(x.nama)} (${esc(x.status)})</option>`).join('');
 function lap(){const ym=Q.bulan||today().slice(0,7),kl=Q.kelas||'',ok=r=>!kl||sis(r.siswa).kelas==kl,mo=a=>a.filter(x=>x.tanggal.startsWith(ym)&&ok(x)).sort((a,b)=>a.tanggal.localeCompare(b.tanggal));
- const K=mo(DB.konseling),P=mo(DB.pos),N=mo(DB.neg),st=DB.set,g=DB.guru.find(x=>x.id==st.ttd)||{},kg=DB.guru.find(x=>x.id==st.kep)||{},bln=new Date(ym+'-01').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+ const K=mo(DB.konseling),P=mo(DB.pos),N=mo(DB.neg),st=DB.set,g=DB.guru.find(x=>x.id==(st.ttd||(SES.role=='guru'?SES.id:'')))||{},kg=DB.guru.find(x=>x.id==st.kep)||{},bln=new Date(ym+'-01').toLocaleDateString('id-ID',{month:'long',year:'numeric'});
  const tb=(h,rows)=>`<div class="tw"><table><thead><tr><th>Tgl</th><th>Siswa</th>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows||`<tr><td colspan="9" class="empty">Tidak ada data pada periode ini.</td></tr>`}</tbody></table></div>`;
  $('#app').innerHTML=`<h2 class="np">Laporan Bulanan</h2><p class="sub np">Rekap bulanan layanan BK, siap cetak atau simpan sebagai PDF</p>
- <div class="tools np"><input type="month" id="lb" value="${ym}"><select id="lk"><option value="">Semua kelas</option>${kls().map(k=>`<option ${k==kl?'selected':''}>${esc(k)}</option>`).join('')}</select><button onclick="window.print()">🖨 Cetak / Simpan PDF</button><button class="g" onclick="csv()">Ekspor CSV</button></div>
- <div class="card np"><h3>Identitas laporan</h3><label>Nama sekolah</label><input id="s1" placeholder="Nama sekolah" value="${esc(st.sekolah)}"><div class="idg"><div><label>Nama Kepala Sekolah</label><select id="s2"><option value="">Pilih dari data guru</option>${gopt(st.kep)}</select></div><div><label>NIP</label><input id="s3" readonly placeholder="Otomatis" value="${esc(kg.nip||'')}"></div><div><label>Nama Guru</label><select id="s4"><option value="">Pilih dari data guru</option>${gopt(st.ttd)}</select></div><div><label>NIP</label><input id="s5" readonly placeholder="Otomatis" value="${esc(g.nip||'')}"></div></div></div>
+ <div class="tools np"><input type="month" id="lb" value="${ym}"><select id="lk"><option value="">Semua kelas</option>${kls().map(k=>`<option ${k==kl?'selected':''}>${esc(k)}</option>`).join('')}</select><button onclick="window.print()">🖨 Cetak / Simpan PDF</button>${isAdm()?'<button class="g" onclick="csv()">Ekspor CSV</button>':''}</div>
+ ${isAdm()?`<div class="card np"><h3>Identitas laporan</h3><label>Nama sekolah</label><input id="s1" placeholder="Nama sekolah" value="${esc(st.sekolah)}"><div class="idg"><div><label>Nama Kepala Sekolah</label><select id="s2"><option value="">Pilih dari data guru</option>${gopt(st.kep)}</select></div><div><label>NIP</label><input id="s3" readonly placeholder="Otomatis" value="${esc(kg.nip||'')}"></div><div><label>Nama Guru</label><select id="s4"><option value="">Pilih dari data guru</option>${gopt(st.ttd)}</select></div><div><label>NIP</label><input id="s5" readonly placeholder="Otomatis" value="${esc(g.nip||'')}"></div></div></div>`:''}
  <div class="ph">${DB.set.logo?`<img src="${DB.set.logo}" alt="" style="height:70px;margin-bottom:6px">`:''}<h2>LAPORAN LAYANAN BIMBINGAN DAN KONSELING</h2><b>${esc(st.sekolah)}</b><br>Periode ${bln}${kl?' · Kelas '+esc(kl):''}</div>
  <div class="grid"><div class="stat"><b>${K.length}</b><span>Total layanan</span></div><div class="stat"><b>${K.filter(x=>x.status=='Selesai').length}</b><span>Selesai</span></div><div class="stat"><b>${new Set(K.map(x=>x.siswa)).size}</b><span>Siswa terlayani</span></div><div class="stat"><b>${P.length} / ${N.length}</b><span>Catatan positif / negatif</span></div></div>
  <div class="two"><div class="card"><h3>Per jenis layanan</h3>${bars(cnt(K,'layanan',LAY))}</div><div class="card"><h3>Per bidang</h3>${bars(cnt(K,'bidang',BID))}</div></div>
@@ -228,7 +228,7 @@ function lap(){const ym=Q.bulan||today().slice(0,7),kl=Q.kelas||'',ok=r=>!kl||si
  <div class="card"><h3>Pembinaan</h3>${tb(['Keterangan'],mo(DB.bina).map(x=>`<tr><td>${dt(x.tanggal)}</td><td>${esc(sis(x.siswa).nama)}</td><td>${esc(x.ket)}</td></tr>`).join(''))}</div>
  <div class="sign"><div>Mengetahui,<br>Kepala Sekolah<br><br><br><br><u>${esc(kg.nama||st.kepsek||'……………')}</u><br>NIP ${esc(kg.nip||st.nipk||'')}</div><div>${esc(gl(g))}<br><br><br><br><br><u>${esc(g.nama||'……………')}</u><br>NIP ${esc(g.nip||'')}</div></div>`;
  $('#lb').onchange=e=>{Q.bulan=e.target.value;lap()};$('#lk').onchange=e=>{Q.kelas=e.target.value;lap()};
- $('#s1').oninput=e=>{DB.set.sekolah=e.target.value;save()};$('#s2').onchange=e=>{DB.set.kep=e.target.value;save();lap()};$('#s4').onchange=e=>{DB.set.ttd=e.target.value;save();lap()}}
+ if(isAdm()){$('#s1').oninput=e=>{DB.set.sekolah=e.target.value;save()};$('#s2').onchange=e=>{DB.set.kep=e.target.value;save();lap()};$('#s4').onchange=e=>{DB.set.ttd=e.target.value;save();lap()}}}
 function csv(){const ym=Q.bulan||today().slice(0,7),rows=[['Jenis','Tanggal','Nama','Kelas','Kategori/Layanan','Poin','Keterangan','Status']];
  DB.konseling.filter(x=>x.tanggal.startsWith(ym)).forEach(x=>rows.push(['Konseling',x.tanggal,sis(x.siswa).nama,sis(x.siswa).kelas,x.layanan,'',x.masalah,x.status]));
  [['Positif','pos'],['Negatif','neg'],['Prestasi','pres']].forEach(([j,k])=>DB[k].filter(x=>x.tanggal.startsWith(ym)).forEach(x=>rows.push([j,x.tanggal,sis(x.siswa).nama,sis(x.siswa).kelas,x.jenis,x.poin,x.ket||'',x.status])));
@@ -254,7 +254,7 @@ async function doLogin(e){e.preventDefault();const m=Q.lm||'guru',v=$('#lv').val
   try{const {data,error}=await sb.auth.signInWithPassword({email:v,password:pw});if(error)throw error;setSes({role:'admin',nama:data.user.email})}catch(x){er('Email atau password salah.');btn.disabled=false}return}
  const n=v.replace(/\s/g,''),g=n&&DB.guru.find(x=>String(x.nip).replace(/\s/g,'')==n);
  if(g)setSes({role:'guru',id:g.id,nama:g.nama,status:g.status});else er(DB.guru.length?'NIP tidak terdaftar.':'Belum ada data guru. Hubungi admin untuk mendaftarkan NIP Anda.')}
-function setSes(s){SES=s;if(LOCAL||s.role!='admin')try{localStorage.setItem('sibk_sess',JSON.stringify(s))}catch(e){}location.hash='dashboard';route();scrollTo(0,0);if(!LOCAL)poll()}
+function setSes(s){SES=s;Q={};if(LOCAL||s.role!='admin')try{localStorage.setItem('sibk_sess',JSON.stringify(s))}catch(e){}location.hash='dashboard';route();scrollTo(0,0);if(!LOCAL)poll()}
 async function logout(){if(!LOCAL&&SES&&SES.role=='admin'){try{await sb.auth.signOut()}catch(e){}}SES=null;try{localStorage.removeItem('sibk_sess')}catch(e){}route()}
 const ld=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 function wk(){const d=new Date(),a=new Date(d);a.setDate(d.getDate()-(d.getDay()+6)%7);const b=new Date(a);b.setDate(a.getDate()+6);return [ld(a),ld(b)]}
@@ -313,8 +313,14 @@ function stOf(v){let t=String(v).toLowerCase(),r=[];if(/wakil\s*kepala/.test(t))
 function parseG(c){const t=c.map(v=>String(v||'').trim()).filter(Boolean),nip=t.find(isNip),nama=t.find(v=>v!==nip&&!/^\d+$/.test(v)&&!isNip(v)&&!stOf(v).length&&!/^(nama|nip|nuptk|status|no)$/i.test(v));
  if(!nip||!nama)return null;const st=stOf(t.filter(v=>v!==nip&&v!==nama).join(' '));return {nama,nip,status:(st.length?st:['Guru Wali']).join(', ')}}
 function delAllGuru(){ask('Hapus SEMUA '+DB.guru.length+' data guru? Tindakan ini tidak dapat dibatalkan.',()=>{DB.guru=[];DB.set.ttd='';DB.set.kep='';save();route();toast('Semua data guru dihapus')},'Ya, hapus semua')}
+const isAdm=()=>!!SES&&SES.role=='admin',stNow=()=>SES&&SES.role=='guru'?String((DB.guru.find(x=>x.id==SES.id)||SES).status||''):'';
+const isBK=()=>isAdm()||stNow().split(', ').includes('Guru BK');
+const MENU={guru:'admin',pengaturan:'admin',siswa:'bk',jadwal:'bk',konseling:'bk'},WR={guru:'admin',siswa:'bk',konseling:'bk',jadwal:'bk'};
+const allow=m=>!SES?false:isAdm()||(MENU[m]?MENU[m]=='bk'&&isBK():true);
+const canW=k=>!SES?false:isAdm()||(WR[k]?WR[k]=='bk'&&isBK():true);
+const canDel=k=>k=='siswa'||k=='guru'?isAdm():canW(k);
 const R={dashboard:['Dashboard',dash],guru:['Data Guru',()=>pg('guru')],siswa:['Data Siswa',()=>pg('siswa')],deteksi:['Deteksi Dini',dd],jadwal:['Jadwal Konseling',()=>pg('jadwal')],konseling:['Konseling Siswa',()=>pg('konseling')],pembinaan:['Pembinaan Siswa',()=>pg('bina')],catatan:['Catatan Siswa',cat],grafik:['Analisis Grafik',ag],laporan:['Laporan',lap],pengaturan:['Pengaturan',pengaturan]};
-function route(){brand();if(!SES){login();return}const adm=SES.role=='admin',h=location.hash.slice(1)||'dashboard',k=R[h]&&(adm||(h!='guru'&&h!='pengaturan'))?h:'dashboard';
- $('#nav').innerHTML=Object.entries(R).filter(([x])=>adm||(x!='guru'&&x!='pengaturan')).map(([x,v])=>`<a href="#${x}" class="${x==k?'on':''}">${v[0]}</a>`).join('')+`<span class="us">👤 ${esc(SES.nama)} · ${adm?'Admin':esc(SES.status)} <button class="g s" onclick="logout()">Keluar</button></span>`;R[k][1]()}
+function route(){brand();if(!SES){login();return}const adm=SES.role=='admin',h=location.hash.slice(1)||'dashboard',k=R[h]&&allow(h)?h:'dashboard';
+ $('#nav').innerHTML=Object.entries(R).filter(([x])=>allow(x)).map(([x,v])=>`<a href="#${x}" class="${x==k?'on':''}">${v[0]}</a>`).join('')+`<span class="us">👤 ${esc(SES.nama)} · ${adm?'Admin':esc(SES.status)} <button class="g s" onclick="logout()">Keluar</button></span>`;R[k][1]()}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});init();
 </script></body></html>
