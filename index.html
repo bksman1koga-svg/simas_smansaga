@@ -57,7 +57,10 @@ const $=s=>document.querySelector(s),dlg=$('#dlg');
 let DB={guru:[],siswa:[],konseling:[],pos:[],neg:[],pres:[],bina:[],jadwal:[],mp:[],mn:[],mpr:[],set:{sekolah:'',kepsek:'',nipk:'',ttd:''}};
 if(LOCAL)try{let r=localStorage.getItem('sibk2'),old=0;if(!r){r=localStorage.getItem('sibk');old=1}
  if(r){const j=JSON.parse(r);if(old){j.neg=(j.pelanggaran||[]).map(p=>({...p,status:'Selesai'}));delete j.pelanggaran;delete j.set}Object.assign(DB,j);DB.set={sekolah:'',kepsek:'',nipk:'',ttd:'',...DB.set}}}catch(e){}
-function migS(){DB.siswa.forEach(x=>{if(x.ortu!==undefined&&x.ayah===undefined){x.ayah=x.ortu;x.hpayah=x.hp||'';delete x.ortu;delete x.hp}if(!x.tp)x.tp=curTP()});DB.guru.forEach(g=>{if(isNip(g.nama)&&g.nip&&!isNip(g.nip)){const t=g.nama;g.nama=g.nip;g.nip=t}if(!g.status)g.status='Guru Wali'})}
+function migS(){DB.siswa.forEach(x=>{if(x.ortu!==undefined&&x.ayah===undefined){x.ayah=x.ortu;x.hpayah=x.hp||'';delete x.ortu;delete x.hp}if(!x.tp)x.tp=curTP()});DB.bina.forEach(b=>{if(b.masalah===undefined&&b.ket!==undefined){b.masalah=b.ket;delete b.ket}});
+ const bs={};DB.bina.forEach(b=>{(bs[b.siswa]=bs[b.siswa]||[]).push(b)});
+ Object.values(bs).forEach(L=>{const used=L.map(b=>+b.pembinaan).filter(Boolean);L.filter(b=>!b.pembinaan).sort((a,b)=>(a.tanggal||'').localeCompare(b.tanggal||'')).forEach(b=>{const n=[1,2,3,4,5,6,7,8,9,10].find(v=>!used.includes(v));if(n){b.pembinaan=n;used.push(n)}})});
+ DB.guru.forEach(g=>{if(isNip(g.nama)&&g.nip&&!isNip(g.nip)){const t=g.nama;g.nama=g.nip;g.nip=t}if(!g.status)g.status='Guru Wali'})}
 const isNip=v=>/^\d[\d\s.\-]{6,}$/.test(String(v||'').trim());
 function curTP(){const d=new Date(),y=d.getFullYear();return d.getMonth()>=6?y+'/'+(y+1):(y-1)+'/'+y}
 function seed(){if(!DB.mp.length)DB.mp=[['Membantu teman',5],['Disiplin dan piket kelas',5],['Prestasi akademik',15],['Juara lomba',20],['Menjaga kebersihan',5]].map((a,i)=>({id:'mp'+i,nama:a[0],poin:a[1]}));
@@ -115,16 +118,18 @@ konseling:{t:'Konseling Siswa',f:[['tanggal','Tanggal','date'],['siswa','Siswa',
 pos:{t:'Perilaku Positif',f:[['tanggal','Tanggal','date'],['siswa','Siswa','sis'],['jenis','Kategori','cat'],['poin','Poin','num'],['status','Status','sel',SP],['ket','Keterangan','area']],c:['tanggal','siswa','jenis','poin','status']},
 neg:{t:'Perilaku Negatif',f:[['tanggal','Tanggal','date'],['siswa','Siswa','sis'],['jenis','Jenis Pelanggaran','cat'],['poin','Poin','num'],['status','Status','sel',SN],['ket','Keterangan','area']],c:['tanggal','siswa','jenis','poin','status']},
 pres:{t:'Poin Prestasi',f:[['tanggal','Tanggal','date'],['siswa','Siswa','sis'],['jenis','Prestasi','cat'],['tingkat','Tingkat','sel',['Sekolah','Kecamatan','Kabupaten','Provinsi','Nasional','Internasional']],['poin','Poin','num'],['status','Status','sel',SP],['ket','Keterangan','area']],c:['tanggal','siswa','jenis','tingkat','poin','status']},
-bina:{t:'Pembinaan Siswa',f:[['tanggal','Tanggal','date'],['siswa','Siswa','sis'],['ket','Keterangan','area']],c:['tanggal','siswa','kelas','ket']},
+bina:{t:'Pembinaan Siswa',f:[['tanggal','Tanggal','date'],['siswa','Nama Siswa','sis'],['kelas','Kelas','kls'],['masalah','Uraian Masalah / Kondisi','area'],['tl','Tindak Lanjut / Kesepakatan','area'],['pembinaan','Pembinaan','pb']],c:['tanggal','siswa','kelas','masalah','tl','pembinaan']},
 jadwal:{t:'Jadwal Konseling',f:[['tanggal','Tanggal','date'],['waktu','Waktu','time'],['siswa','Siswa','sis'],['perlu','Keperluan','text'],['status','Status','sel',['Terjadwal','Selesai','Batal']]],c:['tanggal','waktu','siswa','perlu','status']}};
 const sum=(a,id)=>a.filter(x=>x.siswa==id).reduce((t,x)=>t+(+x.poin||0),0),pp=id=>sum(DB.pos,id),pr=id=>sum(DB.pres,id),pn=id=>sum(DB.neg,id);
 function psy(id){const n=pn(id);return n<20?['Baik','ok']:n<=30?['Perlu Pembinaan','wr']:n<=50?['Perlu Pendekatan','wr']:n<=70?['Perlu Perhatian','er']:n<=90?['Perlu Pendampingan','er']:['Perlu Perhatian Khusus','er']}
 const BC={Selesai:'ok',Terverifikasi:'ok',Proses:'wr',Terjadwal:'wr','Dalam Pembinaan':'wr','Tindak Lanjut':'er','Belum Ditangani':'er',Batal:'er'};
 const badge=v=>`<span class="bd ${BC[v]||''}">${esc(v)}</span>`;
 const CN={nis:'NIS',nisn:'NISN',nama:'Nama',kelas:'Kelas',jk:'L/P',tp:'Tahun Pelajaran',ayah:'Ayah',ibu:'Ibu',hpayah:'HP Ayah',hpibu:'HP Ibu',poin:'Poin',tanggal:'Tanggal',siswa:'Siswa',layanan:'Layanan',bidang:'Bidang',status:'Status',waktu:'Waktu',perlu:'Keperluan',nip:'NIP',masalah:'Permasalahan',ket:'Keterangan',tingkat:'Tingkat'};
-const colName=(c,k)=>c=='jenis'?(k=='pos'?'Kategori':k=='pres'?'Prestasi':'Pelanggaran'):c=='poin'&&k=='siswa'?'Poin (+ / ★ / −)':CN[c]||c;
+const BN={siswa:'Nama Siswa',masalah:'Uraian Masalah / Kondisi',tl:'Tindak Lanjut / Kesepakatan',pembinaan:'Pembinaan'};
+const colName=(c,k)=>k=='bina'&&BN[c]?BN[c]:c=='jenis'?(k=='pos'?'Kategori':k=='pres'?'Prestasi':'Pelanggaran'):c=='poin'&&k=='siswa'?'Poin (+ / ★ / −)':CN[c]||c;
 function cell(k,c,r){
- if(c=='siswa')return `<a class="lk" onclick="prof('${r.siswa}')">${esc(sis(r.siswa).nama||'—')}</a> <small style="color:var(--mut)">${esc(sis(r.siswa).kelas||'')}</small>`;
+ if(c=='siswa')return `<a class="lk" onclick="prof('${r.siswa}')">${esc(sis(r.siswa).nama||'—')}</a>${k=='bina'?'':` <small style="color:var(--mut)">${esc(sis(r.siswa).kelas||'')}</small>`}`;
+ if(c=='pembinaan')return r.pembinaan?`<span class="bd">Pembinaan ${esc(r.pembinaan)}</span>`:'-';
  if(c=='nama'&&k=='siswa')return `<a class="lk" onclick="prof('${r.id}')">${esc(r.nama)}</a>`;
  if(c=='kelas'&&k!='siswa')return esc(sis(r.siswa).kelas);
  if(c=='tanggal')return k=='pos'||k=='neg'||k=='pres'||k=='bina'?hr(r.tanggal):dt(r.tanggal);
@@ -147,11 +152,15 @@ function delLv(){const ids=DB.siswa.filter(r=>sfilt(r,'')).map(r=>r.id);if(!ids.
  ask(`Hapus ${ids.length} siswa Kelas ${Q.lv}${Q.tp?' (TP '+esc(Q.tp)+')':''} beserta seluruh riwayat konseling, catatan, dan pembinaannya?`,()=>{DB.siswa=DB.siswa.filter(x=>!ids.includes(x.id));['konseling','pos','neg','pres','bina','jadwal'].forEach(t=>DB[t]=DB[t].filter(x=>!ids.includes(x.siswa)));save();Q.lv='';route();toast(ids.length+' siswa dihapus')})}
 function bindQ(k){$('#q').oninput=e=>{Q[k]=e.target.value;const p=e.target.selectionStart;route();const i=$('#q');i.focus();i.setSelectionRange(p,p)}}
 function pg(k){$('#app').innerHTML=`<h2>${M[k].t}</h2><p class="sub">${DB[k].length} data tersimpan</p>`+tbl(k);bindQ(k)}
+function pbUpd(id){const fm=$('#fm'),sid=fm.elements.siswa.value,cur=id?+((DB.bina.find(x=>x.id==id)||{}).pembinaan||0):0,
+ used=DB.bina.filter(x=>x.siswa==sid&&x.id!=id).map(x=>+x.pembinaan).filter(Boolean),nx=[1,2,3,4,5,6,7,8,9,10].find(n=>!used.includes(n)),ok=cur||nx;
+ $('#fpb').innerHTML=[1,2,3,4,5,6,7,8,9,10].map(n=>`<option value="${n}" ${n==ok?'selected':'disabled'}>Pembinaan ${n}${used.includes(n)?' (sudah dilakukan)':n==ok?'':' (belum waktunya)'}</option>`).join('');
+ $('#fkl').value=sis(sid).kelas||'';$('#fpn').textContent=ok?(cur?'Urutan pembinaan tidak dapat diubah.':'Pembinaan berikutnya untuk siswa ini: Pembinaan '+ok+'.'):'Siswa ini sudah mencapai Pembinaan 10.'}
 function bukaForm(k,id){if(!canW(k)){toast('Anda tidak memiliki akses untuk menu ini');return}const m=M[k],r=id?DB[k].find(x=>x.id==id):{tanggal:today(),tp:curTP()};
  if(m.f.some(f=>f[2]=='sis')&&!DB.siswa.length){toast('Tambahkan data siswa terlebih dahulu');return}
  const L=k=='pos'?DB.mp:k=='pres'?DB.mpr:DB.mn;
  const inp=([n,l,t,o])=>{const v=r[n]??'';let h;
-  if(t=='multi'){const cur=String(v).split(', ').filter(Boolean);h='<div style="display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:4px">'+o.map(x=>`<label style="display:flex;align-items:center;gap:6px;margin:0;font-size:13px;color:var(--tx);font-weight:500"><input type="checkbox" name="${n}" value="${x}" ${cur.includes(x)?'checked':''} style="width:auto">${x}</label>`).join('')+'</div>'}
+  if(t=='kls')h='<input id="fkl" readonly value="">';else if(t=='pb')h='<select name="pembinaan" id="fpb"></select><p class="sub" id="fpn" style="margin:4px 0 0;font-size:12px"></p>';else if(t=='multi'){const cur=String(v).split(', ').filter(Boolean);h='<div style="display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:4px">'+o.map(x=>`<label style="display:flex;align-items:center;gap:6px;margin:0;font-size:13px;color:var(--tx);font-weight:500"><input type="checkbox" name="${n}" value="${x}" ${cur.includes(x)?'checked':''} style="width:auto">${x}</label>`).join('')+'</div>'}
   else if(t=='sel')h=`<select name="${n}">${(!v||o.includes(v)?o:[v,...o]).map(x=>`<option ${x==v?'selected':''}>${x}</option>`).join('')}</select>`;
   else if(t=='sis')h=`<select name="${n}">${DB.siswa.slice().sort((a,b)=>(a.kelas+a.nama).localeCompare(b.kelas+b.nama)).map(s=>`<option value="${s.id}" ${s.id==v?'selected':''}>${esc(s.nama)} (${esc(s.kelas)})</option>`).join('')}</select>`;
   else if(t=='cat')h=`<input name="${n}" list="dl" value="${esc(v)}" autocomplete="off" required placeholder="Pilih dari daftar atau ketik sendiri"><datalist id="dl">${L.map(x=>`<option value="${esc(x.nama)}">${x.poin} poin</option>`).join('')}</datalist>`;
@@ -159,8 +168,11 @@ function bukaForm(k,id){if(!canW(k)){toast('Anda tidak memiliki akses untuk menu
   else h=`<input name="${n}" type="${t=='num'?'number':t}" value="${esc(v)}" ${n=='nama'||t=='date'?'required':''}>`;
   return `<label>${l}</label>${h}`};
  dlg.innerHTML=`<form method="dialog" id="fm"><h2>${id?'Ubah':'Tambah'} – ${m.t}</h2>${m.f.map(inp).join('')}<div class="row"><button type="button" class="g" onclick="dlg.close()">Batal</button><button>Simpan</button></div></form>`;dlg.showModal();
- const fm=$('#fm');if(fm.elements.jenis)fm.elements.jenis.oninput=e=>{const x=L.find(y=>y.nama==e.target.value);if(x)fm.elements.poin.value=x.poin};
- fm.onsubmit=e=>{const fd=new FormData(e.target),o=Object.fromEntries(fd);m.f.filter(f=>f[2]=='multi').forEach(f=>o[f[0]]=fd.getAll(f[0]).join(', '));if(id)Object.assign(r,o);else DB[k].push({id:uid(),...o});save();route()}}
+ const fm=$('#fm');if(k=='bina'){pbUpd(id);fm.elements.siswa.onchange=()=>pbUpd(id);if(id&&+((DB.bina.find(x=>x.id==id)||{}).pembinaan))fm.elements.siswa.disabled=true}if(fm.elements.jenis)fm.elements.jenis.oninput=e=>{const x=L.find(y=>y.nama==e.target.value);if(x)fm.elements.poin.value=x.poin};
+ fm.onsubmit=e=>{const fd=new FormData(e.target),o=Object.fromEntries(fd);m.f.filter(f=>f[2]=='multi').forEach(f=>o[f[0]]=fd.getAll(f[0]).join(', '));if(k=='bina'){const sid=o.siswa||r.siswa,n=+(o.pembinaan||r.pembinaan||0),used=DB.bina.filter(x=>x.siswa==sid&&x.id!=id).map(x=>+x.pembinaan).filter(Boolean),nx=[1,2,3,4,5,6,7,8,9,10].find(v=>!used.includes(v));
+ if(!n||used.includes(n)||(!id&&n!=nx)){e.preventDefault();toast(!nx&&!id?'Siswa ini sudah mencapai Pembinaan 10':used.includes(n)?'Pembinaan '+n+' sudah pernah dilakukan siswa ini':'Pembinaan berikutnya harus Pembinaan '+nx);return}
+ o.siswa=sid;o.pembinaan=n}
+ if(id)Object.assign(r,o);else DB[k].push({id:uid(),...o});save();route()}}
 function ask(m,fn,lbl='Ya, hapus'){dlg.innerHTML=`<h3>${m}</h3><div class="row"><button class="g" onclick="dlg.close()">Batal</button><button id="yes" style="background:var(--er)">${lbl}</button></div>`;dlg.showModal();$('#yes').onclick=()=>{dlg.close();fn()}}
 function del(k,id){if(!canDel(k)){toast('Hanya admin yang dapat menghapus data ini');return}ask('Hapus data ini?',()=>{DB[k]=DB[k].filter(x=>x.id!=id);if(k=='siswa')['konseling','pos','neg','pres','bina','jadwal'].forEach(t=>DB[t]=DB[t].filter(x=>x.siswa!=id));save();route()})}
 function prof(id){const s=sis(id),K=DB.konseling.filter(x=>x.siswa==id),P=DB.pos.filter(x=>x.siswa==id),PR=DB.pres.filter(x=>x.siswa==id),B=DB.bina.filter(x=>x.siswa==id),N=DB.neg.filter(x=>x.siswa==id),ps=psy(id);
@@ -170,7 +182,7 @@ function prof(id){const s=sis(id),K=DB.konseling.filter(x=>x.siswa==id),P=DB.pos
  <h3>Perilaku Negatif (${N.length})</h3>${N.map(x=>`<p style="margin:6px 0"><b>${dt(x.tanggal)}</b> · ${esc(x.jenis)} (−${esc(x.poin)}) ${badge(x.status)}</p>`).join('')||'<p class="sub">Belum ada.</p>'}
  <h3>Perilaku Positif (${P.length})</h3>${P.map(x=>`<p style="margin:6px 0"><b>${dt(x.tanggal)}</b> · ${esc(x.jenis)} (+${esc(x.poin)})</p>`).join('')||'<p class="sub">Belum ada.</p>'}
  <h3>Poin Prestasi (${PR.length})</h3>${PR.map(x=>`<p style="margin:6px 0"><b>${dt(x.tanggal)}</b> · ${esc(x.jenis)} (${esc(x.tingkat)}, +${esc(x.poin)})</p>`).join('')||'<p class="sub">Belum ada.</p>'}
- <h3>Pembinaan (${B.length})</h3>${B.map(x=>`<p style="margin:6px 0"><b>${dt(x.tanggal)}</b> · ${esc(x.ket)}</p>`).join('')||'<p class="sub">Belum ada.</p>'}
+ <h3>Pembinaan (${B.length})</h3>${B.map(x=>`<p style="margin:6px 0"><b>${dt(x.tanggal)}</b> · Pembinaan ${esc(x.pembinaan||'-')}: ${esc(x.masalah||x.ket||'')}</p>`).join('')||'<p class="sub">Belum ada.</p>'}
  <div class="row"><button onclick="dlg.close()">Tutup</button></div>`;dlg.showModal()}
 const cnt=(a,f,keys)=>{const o={};(keys||[]).forEach(k=>o[k]=0);a.forEach(x=>{o[x[f]]=(o[x[f]]||0)+1});return o};
 function bars(o){const mx=Math.max(1,...Object.values(o));return Object.entries(o).map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><i style="width:${v/mx*55}%"></i><b>${v}</b></div>`).join('')}
@@ -225,7 +237,7 @@ function lap(){const ym=Q.bulan||today().slice(0,7),kl=Q.kelas||'',ok=r=>!kl||si
  <div class="card"><h3>Pelanggaran (perilaku negatif)</h3>${tb(['Pelanggaran','Poin','Status'],N.map(x=>`<tr><td>${dt(x.tanggal)}</td><td>${esc(sis(x.siswa).nama)}</td><td>${esc(x.jenis)}</td><td>−${esc(x.poin)}</td><td>${esc(x.status)}</td></tr>`).join(''))}</div>
  <div class="card"><h3>Perilaku positif</h3>${tb(['Kategori','Poin','Status'],P.map(x=>`<tr><td>${dt(x.tanggal)}</td><td>${esc(sis(x.siswa).nama)}</td><td>${esc(x.jenis)}</td><td>+${esc(x.poin)}</td><td>${esc(x.status)}</td></tr>`).join(''))}</div>
  <div class="card"><h3>Poin prestasi</h3>${tb(['Prestasi','Tingkat','Poin','Status'],mo(DB.pres).map(x=>`<tr><td>${dt(x.tanggal)}</td><td>${esc(sis(x.siswa).nama)}</td><td>${esc(x.jenis)}</td><td>${esc(x.tingkat)}</td><td>+${esc(x.poin)}</td><td>${esc(x.status)}</td></tr>`).join(''))}</div>
- <div class="card"><h3>Pembinaan</h3>${tb(['Keterangan'],mo(DB.bina).map(x=>`<tr><td>${dt(x.tanggal)}</td><td>${esc(sis(x.siswa).nama)}</td><td>${esc(x.ket)}</td></tr>`).join(''))}</div>
+ <div class="card"><h3>Pembinaan</h3>${tb(['Pembinaan','Uraian Masalah / Kondisi','Tindak Lanjut / Kesepakatan'],mo(DB.bina).map(x=>`<tr><td>${dt(x.tanggal)}</td><td>${esc(sis(x.siswa).nama)}<br><small>${esc(sis(x.siswa).kelas)}</small></td><td>Pembinaan ${esc(x.pembinaan||'-')}</td><td>${esc(x.masalah||x.ket||'')}</td><td>${esc(x.tl||'')}</td></tr>`).join(''))}</div>
  <div class="sign"><div>Mengetahui,<br>Kepala Sekolah<br><br><br><br><u>${esc(kg.nama||st.kepsek||'……………')}</u><br>NIP ${esc(kg.nip||st.nipk||'')}</div><div>${esc(gl(g))}<br><br><br><br><br><u>${esc(g.nama||'……………')}</u><br>NIP ${esc(g.nip||'')}</div></div>`;
  $('#lb').onchange=e=>{Q.bulan=e.target.value;lap()};$('#lk').onchange=e=>{Q.kelas=e.target.value;lap()};
  if(isAdm()){$('#s1').oninput=e=>{DB.set.sekolah=e.target.value;save()};$('#s2').onchange=e=>{DB.set.kep=e.target.value;save();lap()};$('#s4').onchange=e=>{DB.set.ttd=e.target.value;save();lap()}}}
@@ -240,7 +252,7 @@ function demo(){const n=[['1001','0081','Ahmad Fauzi','X-1','L'],['1002','0082',
  DB.konseling.push({id:uid(),tanggal:d,siswa:s(0),layanan:LAY[4],bidang:'Belajar',masalah:'Nilai menurun dan sering mengantuk di kelas.',tindakan:'Wawancara dan jadwal belajar.',tl:'Pantau 2 minggu',status:'Tindak Lanjut'},{id:uid(),tanggal:d,siswa:s(1),layanan:LAY[8],bidang:'Sosial',masalah:'Konflik dengan teman sebangku.',tindakan:'Mediasi dan kesepakatan damai.',tl:'',status:'Selesai'});
  DB.neg.push({id:uid(),tanggal:d,siswa:s(2),jenis:'Terlambat',poin:5,status:'Dalam Pembinaan',ket:''},{id:uid(),tanggal:d,siswa:s(2),jenis:'Membolos',poin:20,status:'Belum Ditangani',ket:''},{id:uid(),tanggal:d,siswa:s(0),jenis:'Tidak memakai atribut',poin:5,status:'Selesai',ket:''});
  DB.pos.push({id:uid(),tanggal:d,siswa:s(1),jenis:'Juara lomba',poin:20,status:'Terverifikasi',ket:''},{id:uid(),tanggal:d,siswa:s(0),jenis:'Membantu teman',poin:5,status:'Dicatat',ket:''},{id:uid(),tanggal:d,siswa:s(3),jenis:'Prestasi akademik',poin:15,status:'Terverifikasi',ket:''});
- DB.pres.push({id:uid(),tanggal:d,siswa:s(1),jenis:'Juara 1 lomba',tingkat:'Kabupaten',poin:30,status:'Terverifikasi',ket:'Lomba pidato'});DB.bina.push({id:uid(),tanggal:d,siswa:s(2),ket:'Pembinaan kedisiplinan dan pemanggilan orang tua.'});
+ DB.pres.push({id:uid(),tanggal:d,siswa:s(1),jenis:'Juara 1 lomba',tingkat:'Kabupaten',poin:30,status:'Terverifikasi',ket:'Lomba pidato'});DB.bina.push({id:uid(),tanggal:d,siswa:s(2),masalah:'Sering terlambat dan membolos.',tl:'Pemanggilan orang tua dan perjanjian tertulis.',pembinaan:1});
  DB.jadwal.push({id:uid(),tanggal:d,waktu:'10:00',siswa:s(3),perlu:'Konsultasi pilihan SMA',status:'Terjadwal'});save();route()}
 let SES=null;try{SES=JSON.parse(localStorage.getItem('sibk_sess')||'null')}catch(e){}
 function login(){const m=Q.lm||'guru',adm=m=='admin';$('#nav').innerHTML='';
