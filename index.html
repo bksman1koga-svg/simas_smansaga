@@ -105,9 +105,18 @@ dialog::backdrop{background:rgba(20,12,50,.45);backdrop-filter:blur(6px)}
 .ring>div{position:relative;text-align:center;line-height:1.1}.ring b{display:block;font-size:26px;font-weight:800}.ring span{font-size:11px;color:var(--mut)}
 .dl{list-style:none;margin:0;padding:0;flex:1;min-width:140px}.dl li{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px}.dl li i{width:10px;height:10px;border-radius:4px;flex:none}.dl li b{margin-left:auto}
 @media(max-width:720px){.hero{padding:20px}.hero h2{font-size:22px}.ring{width:130px;height:130px}.ring::before{inset:21px}}
+.sb{display:flex;flex-wrap:wrap;gap:6px}
+.sb button{background:var(--glass2);color:var(--mut);border:1px solid var(--bd);box-shadow:none;padding:6px 11px;font-size:12px;border-radius:10px;font-weight:600}
+.sb button:hover{transform:none;border-color:var(--pr);color:var(--pr)}
+.sb button.on-H{background:rgba(16,185,129,.18);color:#059669;border-color:#10B981}.sb button.on-S{background:rgba(245,158,11,.2);color:#B45309;border-color:#F59E0B}
+.sb button.on-I{background:rgba(14,165,233,.16);color:#0369A1;border-color:#0EA5E9}.sb button.on-A{background:rgba(244,63,94,.16);color:#E11D48;border-color:#F43F5E}
+.sb button.on-K{background:rgba(168,85,247,.16);color:#7E22CE;border-color:#A855F7}.sb button.on-B{background:rgba(100,116,139,.22);color:#334155;border-color:#64748B}
+.rk th,.rk td{white-space:nowrap;text-align:center}.rk td:nth-child(-n+6),.rk th:nth-child(-n+6){text-align:left}.rk{min-width:900px}
+.fl{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+@page land{size:A4 landscape;margin:10mm}.landp{page:land}
 @media print{@page{size:A4;margin:14mm}body::before,header,.tools,.np,.aurora{display:none!important}body{background:#fff!important}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}.ph{display:block;text-align:center;margin-bottom:14px}.sign{display:flex;justify-content:space-around;margin-top:40px;text-align:center;break-inside:avoid;page-break-inside:avoid}
 :root,:root:not([data-theme="light"]),:root[data-theme="dark"]{--bg:#fff;--card:#fff;--glass:#fff;--glass2:#fff;--solid:#fff;--tx:#000;--bd:#bbb;--glass-bd:#bbb;--mut:#444;--shadow:none}
-.card,.tw,.stat{border-color:#bbb;break-inside:avoid;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;background:#fff!important}.stat::after{display:none}table{min-width:0!important}th,td{padding:6px 8px!important;font-size:11px}.stat b{background:none;-webkit-text-fill-color:#4C1D95;color:#4C1D95}.stat b[style]{-webkit-text-fill-color:currentColor}}
+.card,.tw,.stat{border-color:#bbb;break-inside:avoid;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;background:#fff!important}.stat::after{display:none}table{min-width:0!important}th,td{padding:6px 8px!important;font-size:11px}.rk th,.rk td{font-size:9px!important;padding:3px 4px!important}.sb button{box-shadow:none!important}.stat b{background:none;-webkit-text-fill-color:#4C1D95;color:#4C1D95}.stat b[style]{-webkit-text-fill-color:currentColor}}
 </style></head><body>
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <header><div class="brand"><div class="logo">🧭</div><div>Sistem Informasi Manajemen Siswa</div><span id="stt" class="stt"></span></div><nav id="nav"></nav></header>
@@ -116,7 +125,7 @@ dialog::backdrop{background:rgba(20,12,50,.45);backdrop-filter:blur(6px)}
 const CFG=window.SMDS_CONFIG||{},LOCAL=!/^https:\/\/.+/.test(CFG.SUPABASE_URL||'')||!CFG.SUPABASE_ANON_KEY||/ANON_KEY_ANDA/.test(CFG.SUPABASE_ANON_KEY);
 const sb=!LOCAL&&window.supabase?window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY):null;
 const $=s=>document.querySelector(s),dlg=$('#dlg');
-let DB={guru:[],siswa:[],konseling:[],pos:[],neg:[],pres:[],bina:[],jadwal:[],mp:[],mn:[],mpr:[],set:{sekolah:'',kepsek:'',nipk:'',ttd:''}};
+let DB={guru:[],siswa:[],konseling:[],pos:[],neg:[],pres:[],bina:[],jadwal:[],mp:[],mn:[],mpr:[],absen:{},set:{sekolah:'',kepsek:'',nipk:'',ttd:''}};
 if(LOCAL)try{let r=localStorage.getItem('sibk2'),old=0;if(!r){r=localStorage.getItem('sibk');old=1}
  if(r){const j=JSON.parse(r);if(old){j.neg=(j.pelanggaran||[]).map(p=>({...p,status:'Selesai'}));delete j.pelanggaran;delete j.set}Object.assign(DB,j);DB.set={sekolah:'',kepsek:'',nipk:'',ttd:'',...DB.set}}}catch(e){}
 function migS(){DB.siswa.forEach(x=>{if(x.ortu!==undefined&&x.ayah===undefined){x.ayah=x.ortu;x.hpayah=x.hp||'';delete x.ortu;delete x.hp}if(!x.tp)x.tp=curTP()});DB.bina.forEach(b=>{if(b.masalah===undefined&&b.ket!==undefined){b.masalah=b.ket;delete b.ket}});
@@ -144,7 +153,7 @@ async function sync(){
   for(const key in SNAP)if(!cur[key]){const i=key.indexOf('|'),k=key.slice(0,i);(del[k]=del[k]||[]).push(key.slice(i+1))}
   for(let i=0;i<up.length;i+=200){const ch=up.slice(i,i+200),{error}=await sb.from('records').upsert(ch.map(x=>x.row),{onConflict:'koleksi,id'});if(error)throw error;ch.forEach(x=>SNAP[x.key]=x.j)}
   for(const k in del)for(let i=0;i<del[k].length;i+=100){const ids=del[k].slice(i,i+100),{error}=await sb.from('records').delete().eq('koleksi',k).in('id',ids);if(error)throw error;ids.forEach(id=>delete SNAP[k+'|'+id])}
-  lastSync=new Date();setStt(dirty?'⏳ Menyimpan…':'✔ Tersimpan online')
+  lastSync=new Date();setStt(dirty?'⏳ Menyimpan…':'✔ Tersimpan online');try{HEAD=await headSig()}catch(e){}
  }catch(e){dirty=true;setStt('⚠ Gagal menyimpan, mencoba lagi…');clearTimeout(stm);stm=setTimeout(sync,8000)}
  syncing=false}
 async function pull(){if(!sb)throw new Error('Pustaka Supabase tidak termuat');const rows=[];
@@ -152,14 +161,16 @@ async function pull(){if(!sb)throw new Error('Pustaka Supabase tidak termuat');c
  const n={},snap={};COLS.forEach(k=>n[k]=[]);
  rows.forEach(r=>{snap[r.koleksi+'|'+r.id]=cj(r.data);if(r.koleksi=='set')n.set=r.data;else if(n[r.koleksi])n[r.koleksi].push(r.data)});return {n,snap}}
 function apply(r){COLS.forEach(k=>DB[k]=r.n[k]);DB.set={sekolah:'',kepsek:'',nipk:'',ttd:'',...(r.n.set||{})};SNAP=r.snap;migS()}
-async function poll(){if(LOCAL||!SES||dirty||syncing||dlg.open)return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;
- try{const r=await pull(),ks=Object.keys(r.snap);if(dirty||syncing)return;
-  if(ks.length!=Object.keys(SNAP).length||ks.some(k=>SNAP[k]!==r.snap[k])){apply(r);route();setStt('🔄 Data diperbarui')}else setStt('✔ Tersinkron');lastSync=new Date()}catch(e){setStt('⚠ Offline')}}
-async function manual(){try{if(dirty)await sync();apply(await pull());lastSync=new Date();route();toast('Data disinkronkan')}catch(e){toast('Gagal menyinkronkan')}}
+let HEAD='',LF=0;
+async function headSig(){const a=await sb.from('records').select('koleksi',{count:'exact',head:true});if(a.error)throw a.error;const b=await sb.from('records').select('updated_at').order('updated_at',{ascending:false}).limit(1);if(b.error)throw b.error;return a.count+'|'+(b.data&&b.data[0]?b.data[0].updated_at:'')}
+async function poll(){if(LOCAL||!SES||dirty||syncing||AS.tm||dlg.open)return;const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;
+ try{const h=await headSig();if(h===HEAD&&Date.now()-LF<300000){lastSync=new Date();setStt('✔ Tersinkron');return}const r=await pull(),ks=Object.keys(r.snap);if(dirty||syncing||AS.tm)return;
+  if(ks.length!=Object.keys(SNAP).length||ks.some(k=>SNAP[k]!==r.snap[k])){apply(r);route();setStt('🔄 Data diperbarui')}else setStt('✔ Tersinkron');HEAD=h;LF=Date.now();lastSync=new Date()}catch(e){setStt('⚠ Offline')}}
+async function manual(){try{if(dirty)await sync();const h=await headSig();apply(await pull());HEAD=h;LF=Date.now();lastSync=new Date();route();toast('Data disinkronkan')}catch(e){toast('Gagal menyinkronkan')}}
 async function init(){
  $('#app').innerHTML='<p class="sub" style="text-align:center;margin-top:20vh">Memuat data…</p>';
  if(LOCAL)setStt('⚠ Mode lokal · data hanya di browser ini');
- else{try{apply(await pull());const {data}=await sb.auth.getSession();
+ else{try{const h0=await headSig();apply(await pull());HEAD=h0;LF=Date.now();const {data}=await sb.auth.getSession();
    if(SES&&SES.role=='admin')SES=null;
    if(data&&data.session)SES={role:'admin',nama:data.session.user.email};else if(SES&&SES.role=='guru'&&!DB.guru.find(x=>x.id==SES.id))SES=null;
    setStt('✔ Terhubung ke Supabase')}
@@ -248,8 +259,8 @@ function prof(id){const s=sis(id),K=DB.konseling.filter(x=>x.siswa==id),P=DB.pos
  <div class="row"><button onclick="dlg.close()">Tutup</button></div>`;dlg.showModal()}
 const cnt=(a,f,keys)=>{const o={};(keys||[]).forEach(k=>o[k]=0);a.forEach(x=>{o[x[f]]=(o[x[f]]||0)+1});return o};
 const DC=['#8B5CF6','#14B8A6','#F59E0B','#F472B6','#38BDF8','#34D399'];
-function donut(o){const e=Object.entries(o),t=e.reduce((a,x)=>a+x[1],0);let c=0;const seg=t?e.map(([k,v],i)=>{const a=c/t*100;c+=v;return `${DC[i%6]} ${a}% ${c/t*100}%`}).join(','):'rgba(124,58,237,.14) 0 100%';
- return `<div class="dn"><div class="ring" style="background:conic-gradient(${seg})"><div><b>${t}</b><span>Total</span></div></div><ul class="dl">${e.map(([k,v],i)=>`<li><i style="background:${DC[i%6]}"></i>${esc(k)}<b>${v}</b></li>`).join('')}</ul></div>`}
+function donut(o,C){C=C||DC;const e=Object.entries(o),t=e.reduce((a,x)=>a+x[1],0);let c=0;const seg=t?e.map(([k,v],i)=>{const a=c/t*100;c+=v;return `${C[i%C.length]} ${a}% ${c/t*100}%`}).join(','):'rgba(124,58,237,.14) 0 100%';
+ return `<div class="dn"><div class="ring" style="background:conic-gradient(${seg})"><div><b>${t}</b><span>Total</span></div></div><ul class="dl">${e.map(([k,v],i)=>`<li><i style="background:${C[i%C.length]}"></i>${esc(k)}<b>${v}</b></li>`).join('')}</ul></div>`}
 function bars(o){const mx=Math.max(1,...Object.values(o));return Object.entries(o).map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><i style="width:${v/mx*55}%"></i><b>${v}</b></div>`).join('')}
 function dual(rows){const mx=Math.max(1,...rows.flatMap(r=>[r[1],r[2],r[3]]));return `<div class="lgd"><i></i>Positif<i class="p"></i>Prestasi<i class="r"></i>Negatif</div>`+(rows.map(r=>`<div class="bar"><span>${esc(r[0])}</span><div style="flex:1"><div class="b g" style="width:${r[1]/mx*100}%"></div><div class="b p" style="width:${r[3]/mx*100}%"></div><div class="b r" style="width:${r[2]/mx*100}%"></div></div><b>+${r[1]} / ★${r[3]} / −${r[2]}</b></div>`).join('')||'<p class="sub">Belum ada data.</p>')}
 const kls=()=>[...new Set(DB.siswa.map(s=>s.kelas))].sort();
@@ -343,9 +354,9 @@ function dd(){const f=Q.df||'',S=DB.siswa.filter(s=>(!f||s.kelas==f)&&pn(s.id)>=
  <div class="tw"><table><thead><tr><th>No</th><th>Tanggal</th><th>Siswa</th><th>Poin</th><th>Status</th></tr></thead><tbody>${S.map((s,i)=>`<tr><td>${i+1}</td><td>${hr(s.t)}</td><td><a class="lk" onclick="prof('${s.id}')">${esc(s.nama)}</a> <small style="color:var(--mut)">${esc(s.kelas)}</small></td><td><span class="bd er">−${s.p}</span></td><td><span class="bd ${s.ps[1]}">${s.ps[0]}</span></td></tr>`).join('')||'<tr><td colspan="5" class="empty">Belum ada siswa yang terdeteksi.</td></tr>'}</tbody></table></div>
  <p class="sub" style="margin-top:8px">Tanggal menunjukkan pelanggaran terakhir siswa. Poin adalah total poin perilaku negatif.</p>`}
 function dlf(n,t,ty){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:ty}));a.download=n;document.body.appendChild(a);a.click();a.remove()}
-function dlBackup(){dlf('cadangan-data-'+today()+'.json',JSON.stringify({app:'Sistem Informasi Manajemen Siswa',versi:1,tanggal:new Date().toISOString(),data:Object.fromEntries([...COLS.map(k=>[k,DB[k]]),['set',DB.set]])},null,1),'application/json');toast('Cadangan diunduh')}
+async function dlBackup(){let A={};try{A=LOCAL?(DB.absen||{}):await abFetchAll()}catch(e){toast('Data absensi tidak ikut tercadangkan: '+(e.message||e))}dlf('cadangan-data-'+today()+'.json',JSON.stringify({app:'Sistem Informasi Manajemen Siswa',versi:2,tanggal:new Date().toISOString(),data:Object.fromEntries([...COLS.map(k=>[k,DB[k]]),['set',DB.set],['absen',A]])},null,1),'application/json');toast('Cadangan diunduh')}
 function restore(f){if(!f)return;const fr=new FileReader();fr.onload=()=>{let d;try{const j=JSON.parse(fr.result);d=j.data||j;if(!Array.isArray(d.siswa)&&!Array.isArray(d.guru))throw 0}catch(e){toast('File cadangan tidak valid');return}
- ask('Ganti seluruh data saat ini dengan isi file cadangan ('+(d.siswa||[]).length+' siswa, '+(d.guru||[]).length+' guru)?',()=>{COLS.forEach(k=>DB[k]=Array.isArray(d[k])?d[k]:[]);DB.set={sekolah:'',kepsek:'',nipk:'',ttd:'',...(d.set||{})};migS();seed();save();route();toast('Data dipulihkan')},'Ya, pulihkan')};fr.readAsText(f)}
+ ask('Ganti seluruh data saat ini dengan isi file cadangan ('+(d.siswa||[]).length+' siswa, '+(d.guru||[]).length+' guru)?',()=>{COLS.forEach(k=>DB[k]=Array.isArray(d[k])?d[k]:[]);DB.set={sekolah:'',kepsek:'',nipk:'',ttd:'',...(d.set||{})};migS();seed();if(d.absen&&LOCAL)DB.absen=d.absen;save();route();toast('Data dipulihkan');if(d.absen&&!LOCAL)abRestore(d.absen).then(()=>toast('Absensi dipulihkan')).catch(e=>toast('Absensi gagal dipulihkan: '+(e.message||e)))},'Ya, pulihkan')};fr.readAsText(f)}
 function importLegacy(){try{const j=JSON.parse(localStorage.getItem('sibk2'));COLS.forEach(k=>(j[k]||[]).forEach(r=>{if(!DB[k].some(x=>x.id==r.id))DB[k].push(r)}));Object.keys(j.set||{}).forEach(x=>{if(!DB.set[x])DB.set[x]=j.set[x]});migS();save();route();toast('Data lama diimpor')}catch(e){toast('Gagal mengimpor data lama')}}
 function csvK(k){const rows=DB[k].map(r=>{const o={...r};if(r.siswa){const s=sis(r.siswa);o.nama_siswa=s.nama||'';o.kelas=s.kelas||''}return o}),ks=[...new Set(rows.flatMap(r=>Object.keys(r)))].filter(x=>x!='id'&&x!='siswa');
  dlf('data-'+k+'-'+today()+'.csv','\ufeff'+[ks.join(','),...rows.map(r=>ks.map(x=>'"'+String(r[x]??'').replace(/"/g,'""')+'"').join(','))].join('\n'),'text/csv')}
@@ -401,7 +412,63 @@ const canDel=k=>k=='siswa'||k=='guru'?isAdm():canW(k);
 const CT={pos:'CATATAN PERILAKU POSITIF',neg:'CATATAN PERILAKU NEGATIF',pres:'CATATAN POIN PRESTASI'};
 function phCat(k){return `<div class="ph">${DB.set.logo?`<img src="${DB.set.logo}" alt="" style="height:70px;margin-bottom:6px">`:''}<h2>${CT[k]}</h2><b>${esc(DB.set.sekolah||'SMA NEGERI 1 KOTA GAJAH')}</b><br>Dicetak: ${new Date().toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})}</div>`}
 function cetakCatatan(){const t=document.title,k=Q.cs||'pos';document.title=(CT[k]||'Catatan')+' - '+today();try{window.print()}catch(e){toast('Gunakan Ctrl+P untuk mencetak')}document.title=t}
-const R={dashboard:['Dashboard',dash],guru:['Data Guru',()=>pg('guru')],siswa:['Data Siswa',()=>pg('siswa')],deteksi:['Deteksi Dini',dd],jadwal:['Jadwal Konseling',()=>pg('jadwal')],konseling:['Konseling Siswa',()=>pg('konseling')],pembinaan:['Pembinaan Siswa',()=>pg('bina')],catatan:['Catatan Siswa',cat],grafik:['Analisis Grafik',ag],laporan:['Laporan',lap],pengaturan:['Pengaturan',pengaturan]};
+const BLN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const STA=[['H','Hadir'],['S','Sakit'],['I','Izin'],['A','Alpa'],['K','Kesiangan'],['B','Bolos']],STC=['#10B981','#F59E0B','#38BDF8','#F43F5E','#A855F7','#64748B'];
+const ABSC={},AS={tab:'in',kelas:'',tgl:'',tp:'',sem:1,q:'',rk:'',st:{},list:[],saved:false,tm:0,xr:[]};
+const ab=()=>LOCAL?(DB.absen=DB.absen||{}):ABSC;
+const tpList=()=>[...new Set([curTP(),...DB.siswa.map(s=>s.tp).filter(Boolean)])].sort().reverse();
+function semM(tp,sem){const m=String(tp).match(/(\d{4})\D+(\d{4})/),y1=m?+m[1]:new Date().getFullYear(),y=sem==1?y1:y1+1;return (sem==1?[7,8,9,10,11,12]:[1,2,3,4,5,6]).map(n=>({n,name:BLN[n-1],key:y+'-'+String(n).padStart(2,'0')}))}
+const absSis=(k,tp)=>DB.siswa.filter(s=>s.kelas==k&&(!s.tp||s.tp==tp)).sort((a,b)=>a.nama.localeCompare(b.nama));
+const abD=(kelas,bulan,sid)=>(((ab()[kelas+'|'+bulan]||{}).d||{})[sid])||'';
+async function abLoad(kelas,bulans){if(LOCAL)return;let q=sb.from('absensi').select('kelas,bulan,data').in('bulan',bulans);if(kelas)q=q.eq('kelas',kelas);const {data,error}=await q;if(error)throw error;
+ Object.keys(ABSC).forEach(k=>{const i=k.lastIndexOf('|');if(bulans.includes(k.slice(i+1))&&(!kelas||k.slice(0,i)==kelas))delete ABSC[k]});(data||[]).forEach(r=>{ABSC[r.kelas+'|'+r.bulan]=r.data})}
+async function abSaveDay(kelas,tgl,st,list){const bulan=tgl.slice(0,7),day=+tgl.slice(8,10),dim=new Date(+tgl.slice(0,4),+tgl.slice(5,7),0).getDate(),key=kelas+'|'+bulan;let cur;
+ if(LOCAL)cur=ab()[key]||{d:{}};else{const {data,error}=await sb.from('absensi').select('data').eq('kelas',kelas).eq('bulan',bulan).maybeSingle();if(error)throw error;cur=data&&data.data?data.data:{d:{}}}
+ cur.d=cur.d||{};list.forEach(s=>{const a=String(cur.d[s.id]||'').padEnd(dim,'.').split('');a[day-1]=st[s.id]||'H';cur.d[s.id]=a.join('')});
+ if(LOCAL){ab()[key]=cur;save()}else{const {error}=await sb.from('absensi').upsert({kelas,bulan,data:cur,updated_at:new Date().toISOString()},{onConflict:'kelas,bulan'});if(error)throw error;ABSC[key]=cur}}
+async function abFetchAll(){const o={};for(let f=0;;f+=1000){const {data,error}=await sb.from('absensi').select('kelas,bulan,data').order('kelas').order('bulan').range(f,f+999);if(error)throw error;data.forEach(r=>{o[r.kelas+'|'+r.bulan]=r.data});if(data.length<1000)break}return o}
+async function abRestore(o){const rows=Object.entries(o).map(([k,v])=>{const i=k.lastIndexOf('|');return {kelas:k.slice(0,i),bulan:k.slice(i+1),data:v,updated_at:new Date().toISOString()}});for(let i=0;i<rows.length;i+=100){const {error}=await sb.from('absensi').upsert(rows.slice(i,i+100),{onConflict:'kelas,bulan'});if(error)throw error}}
+const abErr=e=>`<div class="card"><h3>Gagal memuat absensi</h3><p class="sub">${esc(e.message||e)}</p><p class="sub">Jika tabel <b>absensi</b> belum dibuat, jalankan <b>supabase.sql</b> terbaru di Supabase SQL Editor, lalu muat ulang halaman.</p></div>`;
+const absF=()=>`<div class="tools np"><select onchange="AS.tp=this.value;absensi()">${tpList().map(t=>`<option ${t==AS.tp?'selected':''}>${esc(t)}</option>`).join('')}</select><select onchange="AS.sem=+this.value;absensi()"><option value="1" ${AS.sem==1?'selected':''}>Semester 1 (Juli – Desember)</option><option value="2" ${AS.sem==2?'selected':''}>Semester 2 (Januari – Juni)</option></select><select onchange="AS.rk=this.value;absensi()"><option value="">Semua kelas</option>${kls().map(c=>`<option ${c==AS.rk?'selected':''}>${esc(c)}</option>`).join('')}</select></div>`;
+const absPh=t=>`<div class="ph">${DB.set.logo?`<img src="${DB.set.logo}" alt="" style="height:70px;margin-bottom:6px">`:''}<h2>${t}</h2><b>${esc(DB.set.sekolah||'SMA NEGERI 1 KOTA GAJAH')}</b><br>Semester ${AS.sem} (${AS.sem==1?'Juli – Desember':'Januari – Juni'}) · Tahun Pelajaran ${esc(AS.tp)} · ${AS.rk?'Kelas '+esc(AS.rk):'Semua kelas'}</div>`;
+async function absensi(){
+ if(!AS.tp)AS.tp=curTP();if(!AS.tgl)AS.tgl=today();const kl=kls();if(!AS.kelas||!kl.includes(AS.kelas))AS.kelas=kl[0]||'';
+ $('#app').innerHTML=`<h2 class="np">Absensi</h2><p class="sub np">Presensi harian siswa, rekap per semester, dan grafik kehadiran</p><div class="tabs np">${[['in','📝 Input Absen'],['rek','📊 Rekap Keseluruhan'],['gra','📈 Grafik Kehadiran']].map(x=>`<button class="${AS.tab==x[0]?'on':''}" onclick="abGo('${x[0]}')">${x[1]}</button>`).join('')}<button class="g" style="margin-left:auto" onclick="absensi()">🔄 Muat Ulang</button></div><div id="ab"><p class="sub">Memuat data…</p></div>`;
+ try{await ({in:abIn,rek:abRek,gra:abGra})[AS.tab]()}catch(e){const b=$('#ab');if(b)b.innerHTML=abErr(e)}}
+async function abGo(t){if(AS.tm)await abSaveNow();AS.tab=t;absensi()}
+async function abSw(f,v){if(AS.tm)await abSaveNow();AS[f]=v;absensi()}
+async function abIn(){const bulan=AS.tgl.slice(0,7);await abLoad(AS.kelas,[bulan]);if(!$('#ab'))return;
+ const list=absSis(AS.kelas,AS.tp),day=+AS.tgl.slice(8,10);let any=false;AS.st={};
+ list.forEach(s=>{const c=abD(AS.kelas,bulan,s.id)[day-1];if(c&&'HSIAKB'.includes(c)){AS.st[s.id]=c;any=true}else AS.st[s.id]='H'});
+ AS.list=list;AS.saved=any;abInDraw()}
+function abInDraw(){const box=$('#ab');if(!box)return;
+ box.innerHTML=`<div class="card"><div class="fl"><div><label>Pilih Kelas</label><select onchange="abSw('kelas',this.value)">${kls().map(c=>`<option ${c==AS.kelas?'selected':''}>${esc(c)}</option>`).join('')}</select></div><div><label>Tanggal Absensi</label><input type="date" value="${AS.tgl}" onchange="abSw('tgl',this.value||AS.tgl)"></div><div><label>Tahun Pelajaran</label><select onchange="abSw('tp',this.value)">${tpList().map(t=>`<option ${t==AS.tp?'selected':''}>${esc(t)}</option>`).join('')}</select></div></div></div>
+ <div class="tools np"><input id="abq" placeholder="Cari nama siswa…" value="${esc(AS.q)}" oninput="AS.q=this.value;abRows()"><button class="g" onclick="abHadir()">✔ Set Hadir Semua</button><button onclick="abSaveNow(true)">💾 Simpan Realtime</button><span id="abs" class="bd"></span></div>
+ <div class="tw"><table><thead><tr><th>No</th><th>NIS</th><th>NISN</th><th>Nama Siswa</th><th>L/P</th><th>Status Kehadiran</th></tr></thead><tbody id="abr"></tbody></table></div><p class="sub" style="margin-top:8px">Perubahan tersimpan otomatis. Siswa yang belum diubah dianggap Hadir saat disimpan.</p>`;abRows();abStat(AS.saved?'ok':'draft')}
+function abRows(){const t=$('#abr');if(!t)return;const q=AS.q.toLowerCase();
+ t.innerHTML=AS.list.filter(s=>!q||[s.nama,s.nis,s.nisn].join(' ').toLowerCase().includes(q)).map(s=>`<tr><td>${AS.list.indexOf(s)+1}</td><td>${esc(s.nis)}</td><td>${esc(s.nisn)}</td><td><b>${esc(s.nama)}</b></td><td>${esc(s.jk)}</td><td><div class="sb">${STA.map(x=>`<button class="${AS.st[s.id]==x[0]?'on-'+x[0]:''}" onclick="abSet('${s.id}','${x[0]}')">${x[0]} - ${x[1]}</button>`).join('')}</div></td></tr>`).join('')||'<tr><td colspan="6" class="empty">Tidak ada siswa pada kelas dan tahun pelajaran ini.</td></tr>'}
+function abStat(k){const e=$('#abs');if(!e)return;const m={ok:['✔ Tersimpan','ok'],save:['⏳ Menyimpan…','wr'],dirty:['● Belum tersimpan','wr'],err:['⚠ Gagal menyimpan','er'],draft:['Draft: belum disimpan','']}[k]||['',''];e.textContent=m[0];e.className='bd '+m[1]}
+function abSet(sid,c){AS.st[sid]=c;AS.saved=false;abRows();abStat('dirty');clearTimeout(AS.tm);AS.tm=setTimeout(()=>abSaveNow(),800)}
+function abHadir(){AS.list.forEach(s=>AS.st[s.id]='H');AS.saved=false;abRows();abStat('dirty');clearTimeout(AS.tm);AS.tm=setTimeout(()=>abSaveNow(),400)}
+async function abSaveNow(manual){clearTimeout(AS.tm);AS.tm=0;if(!AS.list.length){if(manual)toast('Tidak ada siswa untuk disimpan');return}
+ abStat('save');try{await abSaveDay(AS.kelas,AS.tgl,AS.st,AS.list);AS.saved=true;abStat('ok');if(manual)toast('Absensi tersimpan')}catch(e){abStat('err');toast('Gagal menyimpan: '+(e.message||e))}}
+const abCnt=(s,m)=>{const c={H:0,S:0,I:0,A:0,K:0,B:0};for(const ch of abD(s.kelas,m.key,s.id))if(ch in c)c[ch]++;return c};
+const abSisSem=()=>DB.siswa.filter(s=>(!AS.rk||s.kelas==AS.rk)&&(!s.tp||s.tp==AS.tp)).sort((a,b)=>(a.kelas+a.nama).localeCompare(b.kelas+b.nama));
+async function abRek(){const M=semM(AS.tp,AS.sem);await abLoad(AS.rk||null,M.map(m=>m.key));const box=$('#ab');if(!box)return;const S=abSisSem();AS.xr=[];
+ const rows=S.map((s,i)=>{const T={H:0,S:0,I:0,A:0,K:0,B:0},cells=M.map(m=>{const c=abCnt(s,m);for(const k in T)T[k]+=c[k];const tot=Object.values(c).reduce((a,b)=>a+b,0),bad=STA.slice(1).filter(x=>c[x[0]]).map(x=>x[0]+c[x[0]]).join(' ');return {txt:!tot?'–':bad||'✓',bad:!!bad,title:STA.map(x=>x[1]+' '+c[x[0]]).join(' · ')}}),all=Object.values(T).reduce((a,b)=>a+b,0),pct=all?Math.round((T.H+T.K)/all*100):null;
+  AS.xr.push({No:i+1,NIS:s.nis,NISN:s.nisn,'Nama Siswa':s.nama,Kelas:s.kelas,'L/P':s.jk,...Object.fromEntries(M.map((m,j)=>[m.name,cells[j].txt])),...Object.fromEntries(STA.map(x=>[x[1],T[x[0]]])),'% Hadir':pct==null?'':pct});
+  return `<tr><td>${i+1}</td><td>${esc(s.nis)}</td><td>${esc(s.nisn)}</td><td><a class="lk" onclick="prof('${s.id}')">${esc(s.nama)}</a></td><td>${esc(s.kelas)}</td><td>${esc(s.jk)}</td>${cells.map(c=>`<td title="${esc(c.title)}">${c.bad?`<span class="bd wr">${c.txt}</span>`:c.txt}</td>`).join('')}${STA.map(x=>`<td>${T[x[0]]}</td>`).join('')}<td>${pct==null?'–':`<span class="bd ${pct>=90?'ok':pct>=75?'wr':'er'}">${pct}%</span>`}</td></tr>`}).join('');
+ box.innerHTML=`<div class="landp">${absPh('REKAP ABSENSI SISWA')}${absF()}<div class="tools np"><button class="g" onclick="abXls()">⬇ Ekspor Excel</button><button class="g" onclick="abPrint('REKAP ABSENSI SISWA')">🖨 Cetak PDF</button></div>
+ <div class="tw"><table class="rk"><thead><tr><th>No</th><th>NIS</th><th>NISN</th><th>Nama Siswa</th><th>Kelas</th><th>L/P</th>${M.map(m=>`<th>${m.name}</th>`).join('')}${STA.map(x=>`<th title="${x[1]}">${x[0]}</th>`).join('')}<th>% Hadir</th></tr></thead><tbody>${rows||'<tr><td colspan="19" class="empty">Belum ada siswa.</td></tr>'}</tbody></table></div>
+ <p class="sub" style="margin-top:8px">Kolom bulan: ✓ = hadir penuh, S/I/A/K/B = jumlah hari sakit, izin, alpa, kesiangan, bolos, – = belum ada data. % Hadir = (Hadir + Kesiangan) dibagi seluruh hari yang tercatat.</p></div>`}
+function abPrint(t){const o=document.title;document.title=t+' - Semester '+AS.sem+' '+AS.tp;try{window.print()}catch(e){toast('Gunakan Ctrl+P untuk mencetak')}document.title=o}
+function abXls(){if(!AS.xr.length){toast('Tidak ada data untuk diekspor');return}if(!window.XLSX){toast('Pustaka Excel belum termuat');return}const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(AS.xr),'Semester '+AS.sem);XLSX.writeFile(wb,'rekap-absensi-semester'+AS.sem+'-'+String(AS.tp).replace('/','-')+'.xlsx');toast('File Excel diunduh')}
+async function abGra(){const M=semM(AS.tp,AS.sem);await abLoad(AS.rk||null,M.map(m=>m.key));const box=$('#ab');if(!box)return;const S=abSisSem(),G={H:0,S:0,I:0,A:0,K:0,B:0};
+ const per=M.map(m=>{const c={H:0,S:0,I:0,A:0,K:0,B:0};S.forEach(s=>{const x=abCnt(s,m);for(const k in c){c[k]+=x[k];G[k]+=x[k]}});const tot=Object.values(c).reduce((a,b)=>a+b,0);return {m,tot,pct:tot?Math.round((c.H+c.K)/tot*100):0}});
+ const top=S.map(s=>({s,a:M.reduce((t,m)=>{const x=abCnt(s,m);return t+x.A+x.B},0)})).filter(x=>x.a>0).sort((x,y)=>y.a-x.a).slice(0,5);
+ box.innerHTML=`${absF()}<div class="two"><div class="card"><h3>Komposisi kehadiran semester</h3>${donut(Object.fromEntries(STA.map(x=>[x[1],G[x[0]]])),STC)}</div><div class="card"><h3>Persentase hadir per bulan</h3>${per.map(p=>`<div class="bar"><span>${p.m.name}</span><i style="width:${p.pct*.55}%"></i><b>${p.tot?p.pct+'%':'–'}</b></div>`).join('')}</div></div>
+ <div class="card"><h3>Siswa dengan Alpa + Bolos terbanyak</h3>${top.map(x=>`<p style="margin:6px 0"><a class="lk" onclick="prof('${x.s.id}')">${esc(x.s.nama)}</a> <small style="color:var(--mut)">${esc(x.s.kelas)}</small> <span class="bd er">${x.a} hari</span></p>`).join('')||'<p class="sub">Belum ada data alpa atau bolos pada periode ini.</p>'}</div>`}
+const R={dashboard:['Dashboard',dash],guru:['Data Guru',()=>pg('guru')],siswa:['Data Siswa',()=>pg('siswa')],deteksi:['Deteksi Dini',dd],absensi:['Absensi',absensi],jadwal:['Jadwal Konseling',()=>pg('jadwal')],konseling:['Konseling Siswa',()=>pg('konseling')],pembinaan:['Pembinaan Siswa',()=>pg('bina')],catatan:['Catatan Siswa',cat],grafik:['Analisis Grafik',ag],laporan:['Laporan',lap],pengaturan:['Pengaturan',pengaturan]};
 function route(){brand();if(!SES){login();return}const adm=SES.role=='admin',h=location.hash.slice(1)||'dashboard',k=R[h]&&allow(h)?h:'dashboard';
  $('#nav').innerHTML=Object.entries(R).filter(([x])=>allow(x)).map(([x,v])=>`<a href="#${x}" class="${x==k?'on':''}">${v[0]}</a>`).join('')+`<span class="us">👤 ${esc(SES.nama)} · ${adm?'Admin':esc(SES.status)} <button class="g s" onclick="logout()">Keluar</button></span>`;R[k][1]()}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});init();
