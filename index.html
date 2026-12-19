@@ -4,6 +4,7 @@
 <title>Sistem Informasi Manajemen Siswa</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
@@ -132,7 +133,7 @@ dialog::backdrop{background:rgba(20,12,50,.45);backdrop-filter:blur(6px)}
 const CFG=window.SMDS_CONFIG||{},LOCAL=!/^https:\/\/.+/.test(CFG.SUPABASE_URL||'')||!CFG.SUPABASE_ANON_KEY||/ANON_KEY_ANDA/.test(CFG.SUPABASE_ANON_KEY);
 const sb=!LOCAL&&window.supabase?window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY):null;
 const $=s=>document.querySelector(s),dlg=$('#dlg');
-let DB={guru:[],siswa:[],konseling:[],pos:[],neg:[],pres:[],bina:[],jadwal:[],mp:[],mn:[],mpr:[],ksstr:[],kspro:[],ksorg:[],ksdaftar:[],ksgiat:[],ksprs:[],ksatur:[],ksalu:[],ksunduh:[],absen:{},set:{sekolah:'',kepsek:'',nipk:'',ttd:''}};
+let DB={guru:[],siswa:[],konseling:[],pos:[],neg:[],pres:[],bina:[],jadwal:[],mp:[],mn:[],mpr:[],ksstr:[],kspro:[],ksorg:[],ksdaftar:[],ksgiat:[],ksprs:[],ksatur:[],ksalu:[],ksunduh:[],ksjadwal:[],absen:{},set:{sekolah:'',kepsek:'',nipk:'',ttd:''}};
 if(LOCAL)try{let r=localStorage.getItem('sibk2'),old=0;if(!r){r=localStorage.getItem('sibk');old=1}
  if(r){const j=JSON.parse(r);if(old){j.neg=(j.pelanggaran||[]).map(p=>({...p,status:'Selesai'}));delete j.pelanggaran;delete j.set}Object.assign(DB,j);DB.set={sekolah:'',kepsek:'',nipk:'',ttd:'',...DB.set}}}catch(e){}
 function migS(){DB.siswa.forEach(x=>{if(x.ortu!==undefined&&x.ayah===undefined){x.ayah=x.ortu;x.hpayah=x.hp||'';delete x.ortu;delete x.hp}if(!x.tp)x.tp=curTP()});DB.bina.forEach(b=>{if(b.masalah===undefined&&b.ket!==undefined){b.masalah=b.ket;delete b.ket}});
@@ -140,13 +141,13 @@ function migS(){DB.siswa.forEach(x=>{if(x.ortu!==undefined&&x.ayah===undefined){
  Object.values(bs).forEach(L=>{const used=L.map(b=>+b.pembinaan).filter(Boolean);L.filter(b=>!b.pembinaan).sort((a,b)=>(a.tanggal||'').localeCompare(b.tanggal||'')).forEach(b=>{const n=[1,2,3,4,5,6,7,8,9,10].find(v=>!used.includes(v));if(n){b.pembinaan=n;used.push(n)}})});
  DB.konseling.forEach(k=>{if(k.hasil===undefined&&k.tindakan!==undefined){k.hasil=k.tindakan;delete k.tindakan}});
  DB.jadwal.forEach(j=>{if(j.topik===undefined&&j.perlu!==undefined){j.topik=j.perlu;delete j.perlu}if(j.tl===undefined&&j.status!==undefined){j.tl={Selesai:'Terlaksana',Terjadwal:'Sesi Berikutnya'}[j.status]||'';delete j.status}});
- DB.guru.forEach(g=>{if(isNip(g.nama)&&g.nip&&!isNip(g.nip)){const t=g.nama;g.nama=g.nip;g.nip=t}if(!g.status)g.status='Guru Wali'})}
+ DB.guru.forEach(g=>{if(isNip(g.nama)&&g.nip&&!isNip(g.nip)){const t=g.nama;g.nama=g.nip;g.nip=t}if(!g.status)g.status='Guru Wali'});ksMig()}
 const isNip=v=>/^\d[\d\s.\-]{4,}$/.test(String(v||'').trim());
 function curTP(){const d=new Date(),y=d.getFullYear();return d.getMonth()>=6?y+'/'+(y+1):(y-1)+'/'+y}
 function seed(){if(!DB.mp.length)DB.mp=[['Membantu teman',5],['Disiplin dan piket kelas',5],['Prestasi akademik',15],['Juara lomba',20],['Menjaga kebersihan',5]].map((a,i)=>({id:'mp'+i,nama:a[0],poin:a[1]}));
 if(!DB.mn.length)DB.mn=[['Terlambat',5],['Tidak memakai atribut',5],['Membawa HP saat dilarang',10],['Merokok',40],['Membolos',20],['Berkelahi',50]].map((a,i)=>({id:'mn'+i,nama:a[0],poin:a[1]}));
 if(!DB.mpr.length)DB.mpr=[['Juara 1 lomba',30],['Juara 2 lomba',25],['Juara 3 lomba',20],['Finalis atau peserta lomba',10],['Olimpiade / OSN',35]].map((a,i)=>({id:'mpr'+i,nama:a[0],poin:a[1]}));}
-const COLS=['guru','siswa','konseling','pos','neg','pres','bina','jadwal','mp','mn','mpr','ksstr','kspro','ksorg','ksdaftar','ksgiat','ksprs','ksatur','ksalu','ksunduh'];
+const COLS=['guru','siswa','konseling','pos','neg','pres','bina','jadwal','mp','mn','mpr','ksstr','kspro','ksorg','ksdaftar','ksgiat','ksprs','ksatur','ksalu','ksunduh','ksjadwal'];
 let SNAP={},dirty=false,syncing=false,lastSync=null,stm;
 const cj=o=>JSON.stringify(o,(k,v)=>v&&typeof v=='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
 function setStt(t){const e=$('#stt');if(e)e.textContent=t}
@@ -196,7 +197,7 @@ const TEKK=['Psikoanalisis, Gestalt (Trauma / konflik masa lalu)','CBT, REBT (Po
 const SP=['Dicatat','Terverifikasi'],SN=['Belum Ditangani','Dalam Pembinaan','Selesai'];
 const M={
 guru:{t:'Data Guru',f:[['nama','Nama Lengkap','text'],['nip','NIP / ID','text'],['status','Status (boleh lebih dari satu)','multi',['Kepala Sekolah','Wakil Kepala','Waka Kesiswaan','Guru Wali','Wali Kelas','Guru BK']]],c:['nama','nip','status']},
-siswa:{t:'Data Siswa',f:[['nis','NIS','text'],['nisn','NISN','text'],['nama','Nama Siswa','text'],['kelas','Kelas','text'],['tp','Tahun Pelajaran','text'],['jk','Jenis Kelamin','sel',['L','P']],['ayah','Nama Ayah','text'],['ibu','Nama Ibu','text'],['hpayah','No. HP Ayah','text'],['hpibu','No. HP Ibu','text'],['alamat','Alamat','area']],c:['nis','nisn','nama','kelas','jk','ayah','ibu','hpayah','hpibu','poin','tp']},
+siswa:{t:'Data Siswa',f:[['nis','NIS','text'],['nisn','NISN','text'],['nama','Nama Siswa','text'],['kelas','Kelas','text'],['tp','Tahun Ajaran (isi manual, mis. 2026/2027)','text'],['jk','Jenis Kelamin','sel',['L','P']],['ayah','Nama Ayah','text'],['ibu','Nama Ibu','text'],['hpayah','No. HP Ayah','text'],['hpibu','No. HP Ibu','text'],['alamat','Alamat','area']],c:['nis','nisn','nama','kelas','jk','ayah','ibu','hpayah','hpibu','poin','tp']},
 konseling:{t:'Konseling Siswa',f:[['tanggal','Tanggal','date'],['siswa','Siswa','sis'],['layanan','Jenis Layanan','sel',LAY],['bidang','Bidang','sel',BID],['masalah','Permasalahan','area'],['teknik','Pendekatan & Teknik','selp',TEKK,0],['hasil','Hasil / Rencana Aksi Siswa','area'],['tl','Tindak Lanjut','area'],['status','Status','sel',['Proses','Tindak Lanjut','Selesai']]],c:['tanggal','siswa','kelas','layanan','bidang','masalah','teknik','hasil','tl','status']},
 pos:{t:'Perilaku Positif',f:[['tanggal','Tanggal','date'],['kelasf','Kelas','kpl'],['siswa','Nama Siswa','sis'],['jenis','Kategori','cat'],['poin','Poin','num'],['status','Status','sel',SP],['ket','Keterangan','area']],c:['tanggal','siswa','kelas','jenis','poin','status']},
 neg:{t:'Perilaku Negatif',f:[['tanggal','Tanggal','date'],['kelasf','Kelas','kpl'],['siswa','Nama Siswa','sis'],['jenis','Jenis Pelanggaran','cat'],['poin','Poin','num'],['status','Status','sel',SN],['ket','Keterangan','area']],c:['tanggal','siswa','kelas','jenis','poin','status']},
@@ -207,7 +208,7 @@ const sum=(a,id)=>a.filter(x=>x.siswa==id).reduce((t,x)=>t+(+x.poin||0),0),pp=id
 function psy(id){const n=pn(id);return n<20?['Baik','ok']:n<=30?['Perlu Pembinaan','wr']:n<=50?['Perlu Pendekatan','wr']:n<=70?['Perlu Perhatian','er']:n<=90?['Perlu Pendampingan','er']:['Perlu Perhatian Khusus','er']}
 const BC={Selesai:'ok',Terlaksana:'ok','Sesi Berikutnya':'wr','Alih Tangan Kasus':'er',Terverifikasi:'ok',Proses:'wr',Terjadwal:'wr','Dalam Pembinaan':'wr','Tindak Lanjut':'er','Belum Ditangani':'er',Batal:'er'};
 const badge=v=>`<span class="bd ${BC[v]||''}">${esc(v)}</span>`;
-const CN={nis:'NIS',nisn:'NISN',nama:'Nama',kelas:'Kelas',jk:'L/P',tp:'Tahun Pelajaran',ayah:'Ayah',ibu:'Ibu',hpayah:'HP Ayah',hpibu:'HP Ibu',poin:'Poin',tanggal:'Tanggal',siswa:'Siswa',layanan:'Layanan',bidang:'Bidang',status:'Status',waktu:'Waktu',perlu:'Keperluan',nip:'NIP / ID',masalah:'Permasalahan',ket:'Keterangan',tingkat:'Tingkat'};
+const CN={nis:'NIS',nisn:'NISN',nama:'Nama',kelas:'Kelas',jk:'L/P',tp:'Tahun Ajaran',ayah:'Ayah',ibu:'Ibu',hpayah:'HP Ayah',hpibu:'HP Ibu',poin:'Poin',tanggal:'Tanggal',siswa:'Siswa',layanan:'Layanan',bidang:'Bidang',status:'Status',waktu:'Waktu',perlu:'Keperluan',nip:'NIP / ID',masalah:'Permasalahan',ket:'Keterangan',tingkat:'Tingkat'};
 const JN={siswa:'Nama Siswa',layanan:'Jenis Layanan',teknik:'Teknik Konseling',topik:'Topik Masalah',tl:'Status Tindak Lanjut'};
 const SPLIT=['bina','konseling','pos','neg','pres'];const BN={siswa:'Nama Siswa',masalah:'Uraian Masalah / Kondisi',tl:'Tindak Lanjut / Kesepakatan',pembinaan:'Pembinaan'};
 const KN={teknik:'Pendekatan & Teknik',hasil:'Hasil / Rencana Aksi Siswa',tl:'Tindak Lanjut',masalah:'Permasalahan'};
@@ -227,13 +228,13 @@ let Q={};
 function tbl(k){const m=M[k],q=(Q[k]||'').toLowerCase();
  let rows=DB[k].filter(r=>k=='siswa'?sfilt(r,q):k=='guru'?(!q||(r.nama+' '+r.nip).toLowerCase().includes(q)||String(r.nip).replace(/\s/g,'').includes(q.replace(/\s/g,''))):(!q||(JSON.stringify(r)+(sis(r.siswa).nama||'')).toLowerCase().includes(q)));
  rows.sort((a,b)=>k=='siswa'?(a.kelas+a.nama).localeCompare(b.kelas+b.nama):(b.tanggal||b.nama||'').localeCompare(a.tanggal||a.nama||''));
- return `<div class="tools np"><input id="q" placeholder="${k=='siswa'?'Cari nama atau kelas…':k=='guru'?'Cari nama atau NIP / ID…':'Cari…'}" value="${esc(Q[k]||'')}">${canW(k)?`<button onclick="bukaForm('${k}')">+ Tambah ${k=='pos'||k=='neg'||k=='pres'?'Catatan':'Data'}</button>`:''}${k=='pos'||k=='neg'||k=='pres'?'<button class="g" onclick="cetakCatatan()">🖨 Cetak PDF</button>':''}${k=='jadwal'?'<button class="g" onclick="cetakJadwal()">🖨 Cetak PDF</button>':''}${k=='siswa'?`${canW('siswa')?'<button class="g" onclick="imp(\'siswa\')">Impor Excel</button>':''}${sx()}`:''}${k=='guru'?`<button class="g" onclick="imp('guru')">Impor Excel</button><button class="g" onclick="xlsK()">Ekspor Excel</button>${DB.guru.length?'<button class="d" style="background:#DC262622" onclick="delAllGuru()">🗑 Hapus Semua</button>':''}`:''}</div>
+ return `<div class="tools np"><input id="q" placeholder="${k=='siswa'?'Cari nama atau kelas…':k=='guru'?'Cari nama atau NIP / ID…':'Cari…'}" value="${esc(Q[k]||'')}">${canW(k)?`<button onclick="bukaForm('${k}')">+ Tambah ${k=='pos'||k=='neg'||k=='pres'?'Catatan':'Data'}</button>`:''}${k=='pos'||k=='neg'||k=='pres'?'<button class="g" onclick="cetakCatatan()">🖨 Cetak PDF</button>':''}${k=='jadwal'?'<button class="g" onclick="cetakJadwal()">🖨 Cetak PDF</button>':''}${k=='siswa'?`${canW('siswa')?'<button class="g" onclick="imp(\'siswa\')">Impor Excel</button><button class="g" onclick="naikKelas()">⬆ Naik Kelas</button>':''}${sx()}`:''}${k=='guru'?`<button class="g" onclick="imp('guru')">Impor Excel</button><button class="g" onclick="xlsK()">Ekspor Excel</button>${DB.guru.length?'<button class="d" style="background:#DC262622" onclick="delAllGuru()">🗑 Hapus Semua</button>':''}`:''}</div>
  <div class="tw"><table><thead><tr><th>No</th>${m.c.map(c=>`<th>${colName(c,k)}</th>`).join('')}${canW(k)?'<th class="np">Aksi</th>':''}</tr></thead><tbody>
  ${rows.map((r,i)=>`<tr><td>${i+1}</td>${m.c.map(c=>`<td>${cell(k,c,r)}</td>`).join('')}${canW(k)?`<td class="np" style="white-space:nowrap"><button class="g s" onclick="bukaForm('${k}','${r.id}')">Ubah</button>${canDel(k)?`<button class="d" onclick="del('${k}','${r.id}')">Hapus</button>`:''}</td>`:''}</tr>`).join('')||`<tr><td colspan="12" class="empty">Belum ada data.</td></tr>`}</tbody></table></div>`}
 function lvl(k){k=String(k||'').trim().toUpperCase();let m=k.match(/^(XII|XI|X)(?![IVX])/);if(m)return {X:10,XI:11,XII:12}[m[1]];m=k.match(/^(10|11|12)(?!\d)/);return m?+m[1]:0}
 const sfilt=(r,q)=>(!q||[r.nama,r.kelas,r.nis,r.nisn].join(' ').toLowerCase().includes(q))&&(!Q.lv||lvl(r.kelas)==Q.lv)&&(!Q.tp||r.tp==Q.tp);
 function sx(){const tps=[...new Set(DB.siswa.map(s=>s.tp).filter(Boolean))].sort().reverse(),n=DB.siswa.filter(r=>sfilt(r,'')).length;
- return `<select onchange="Q.lv=this.value;route()"><option value="">Semua tingkat</option>${[10,11,12].map(v=>`<option value="${v}" ${Q.lv==v?'selected':''}>Kelas ${v}</option>`).join('')}</select><select onchange="Q.tp=this.value;route()"><option value="">Semua Tahun Pelajaran</option>${tps.map(t=>`<option ${t==Q.tp?'selected':''}>${esc(t)}</option>`).join('')}</select>${Q.lv&&isAdm()?`<button class="d" style="background:#DC262622" onclick="delLv()">🗑 Hapus semua Kelas ${Q.lv}${Q.tp?' ('+esc(Q.tp)+')':''} · ${n} siswa</button>`:''}`}
+ return `<select onchange="Q.lv=this.value;route()"><option value="">Semua tingkat</option>${[10,11,12].map(v=>`<option value="${v}" ${Q.lv==v?'selected':''}>Kelas ${v}</option>`).join('')}</select><select onchange="Q.tp=this.value;route()"><option value="">Semua Tahun Ajaran</option>${tps.map(t=>`<option ${t==Q.tp?'selected':''}>${esc(t)}</option>`).join('')}</select>${Q.lv&&isAdm()?`<button class="d" style="background:#DC262622" onclick="delLv()">🗑 Hapus semua Kelas ${Q.lv}${Q.tp?' ('+esc(Q.tp)+')':''} · ${n} siswa</button>`:''}`}
 function delLv(){const ids=DB.siswa.filter(r=>sfilt(r,'')).map(r=>r.id);if(!ids.length)return toast('Tidak ada siswa yang cocok');
  ask(`Hapus ${ids.length} siswa Kelas ${Q.lv}${Q.tp?' (TP '+esc(Q.tp)+')':''} beserta seluruh riwayat konseling, catatan, dan pembinaannya?`,()=>{DB.siswa=DB.siswa.filter(x=>!ids.includes(x.id));['konseling','pos','neg','pres','bina','jadwal'].forEach(t=>DB[t]=DB[t].filter(x=>!ids.includes(x.siswa)));save();Q.lv='';route();toast(ids.length+' siswa dihapus')})}
 function bindQ(k){$('#q').oninput=e=>{Q[k]=e.target.value;const p=e.target.selectionStart;route();const i=$('#q');i.focus();i.setSelectionRange(p,p)}}
@@ -251,7 +252,7 @@ function bukaForm(k,id){if(!canW(k)){toast('Anda tidak memiliki akses untuk menu
   else if(t=='sis')h=`<select name="${n}">${DB.siswa.filter(s=>!hasK||s.kelas==selK).sort((a,b)=>(a.kelas+a.nama).localeCompare(b.kelas+b.nama)).map(s=>`<option value="${s.id}" ${s.id==v?'selected':''}>${esc(s.nama)} (${esc(s.kelas)})</option>`).join('')}</select>`;
   else if(t=='cat')h=`<input name="${n}" list="dl" value="${esc(v)}" autocomplete="off" required placeholder="Pilih dari daftar atau ketik sendiri"><datalist id="dl">${L.map(x=>`<option value="${esc(x.nama)}">${x.poin} poin</option>`).join('')}</datalist>`;
   else if(t=='area')h=`<textarea name="${n}" rows="3">${esc(v)}</textarea>`;
-  else h=`<input name="${n}" type="${t=='num'?'number':t}" value="${esc(v)}" ${n=='nama'||t=='date'?'required':''}>`;
+  else h=`<input name="${n}" type="${t=='num'?'number':t}" value="${esc(v)}" ${n=='nama'||t=='date'?'required':''} ${n=='tp'?'list="dltp" autocomplete="off" placeholder="mis. 2026/2027"':''}>${n=='tp'?`<datalist id="dltp">${[...new Set([...tpList(),nxTP(curTP())])].filter(Boolean).map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`:''}`;
   return `<label>${l}</label>${h}`};
  dlg.innerHTML=`<form method="dialog" id="fm"><h2>${id?'Ubah':'Tambah'} – ${m.t}</h2>${m.f.map(inp).join('')}<div class="row"><button type="button" class="g" onclick="dlg.close()">Batal</button><button>Simpan</button></div></form>`;dlg.showModal();
  const fm=$('#fm');if(hasK){$('#fkp').onchange=()=>{fm.elements.siswa.innerHTML=DB.siswa.filter(s=>s.kelas==$('#fkp').value).sort((a,b)=>a.nama.localeCompare(b.nama)).map(s=>`<option value="${s.id}">${esc(s.nama)}</option>`).join('')}}if(k=='bina'){pbUpd(id);fm.elements.siswa.onchange=()=>pbUpd(id);if(id&&+((DB.bina.find(x=>x.id==id)||{}).pembinaan))fm.elements.siswa.disabled=true}if(fm.elements.jenis)fm.elements.jenis.oninput=e=>{const x=L.find(y=>y.nama==e.target.value);if(x)fm.elements.poin.value=x.poin};
@@ -306,7 +307,7 @@ function pen(){const blk=(k,t)=>`<div class="card"><h3>Pengaturan ${t}</h3><div 
  $('#cb').innerHTML=`<div class="two">${blk('mp','Perilaku Positif')}${blk('mn','Perilaku Negatif')}${blk('mpr','Poin Prestasi')}</div>`}
 function addM(k){const n=$('#n_'+k).value.trim(),p=$('#p_'+k).value;if(!n||p==='')return toast('Isi nama dan poin');DB[k].push({id:uid(),nama:n,poin:+p});save();pen()}
 function xl(f,cb){const fr=new FileReader();if(window.XLSX&&/\.xlsx?$/i.test(f.name)){fr.onload=()=>{const wb=XLSX.read(fr.result,{type:'array'});cb(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''}))};fr.readAsArrayBuffer(f)}else{fr.onload=()=>cb(String(fr.result).split(/\r?\n/).filter(Boolean).map(l=>l.split(/[;,\t]/)));fr.readAsText(f)}}
-function imp(k){const s=k=='siswa',g=k=='guru';dlg.innerHTML=`<h3>${s?'Impor Data Siswa':g?'Impor Data Guru':'Input Excel'}</h3><p class="sub">File .xlsx atau .csv, tanpa judul kolom atau dengan baris judul. Urutan kolom:<br><b>${s?'NIS, NISN, Nama, Kelas, L/P, Ayah, Ibu, HP Ayah, HP Ibu, Alamat, Tahun Pelajaran (opsional)':g?'Nama, NIP / ID, Status (Kepala Sekolah / Wakil Kepala / Guru Wali / Wali Kelas / Guru BK, boleh lebih dari satu)':'Nama, Poin'}</b>${g?'<br><small>Kolom dikenali otomatis dari judul kolom (Nama, NIP / ID, Status) atau dari isinya, sehingga file hasil Ekspor Excel dapat diimpor kembali. Format kolom NIP / ID sebagai Teks di Excel agar angkanya tidak terpotong. NIP / ID yang sudah ada akan diperbarui.</small>':''}</p><input type="file" id="xf" accept=".xlsx,.xls,.csv,.txt"><div class="row"><button class="g" onclick="dlg.close()">Tutup</button></div>`;dlg.showModal();
+function imp(k){const s=k=='siswa',g=k=='guru';dlg.innerHTML=`<h3>${s?'Impor Data Siswa':g?'Impor Data Guru':'Input Excel'}</h3><p class="sub">File .xlsx atau .csv, tanpa judul kolom atau dengan baris judul. Urutan kolom:<br><b>${s?'NIS, NISN, Nama, Kelas, L/P, Ayah, Ibu, HP Ayah, HP Ibu, Alamat, Tahun Ajaran (opsional)':g?'Nama, NIP / ID, Status (Kepala Sekolah / Wakil Kepala / Guru Wali / Wali Kelas / Guru BK, boleh lebih dari satu)':'Nama, Poin'}</b>${g?'<br><small>Kolom dikenali otomatis dari judul kolom (Nama, NIP / ID, Status) atau dari isinya, sehingga file hasil Ekspor Excel dapat diimpor kembali. Format kolom NIP / ID sebagai Teks di Excel agar angkanya tidak terpotong. NIP / ID yang sudah ada akan diperbarui.</small>':''}</p><input type="file" id="xf" accept=".xlsx,.xls,.csv,.txt"><div class="row"><button class="g" onclick="dlg.close()">Tutup</button></div>`;dlg.showModal();
  $('#xf').onchange=e=>xl(e.target.files[0],rows=>{let n=0;const hm=g?gHead(rows):null;rows.forEach((r,ri)=>{const c=r.map(v=>String(v).trim());
   if(g){const r2=hm?(ri>hm.row?gRow(c,hm):null):parseG(c);if(!r2)return;const ex=DB.guru.find(x=>String(x.nip).replace(/\s/g,'')==r2.nip.replace(/\s/g,''));if(ex){ex.nama=r2.nama;ex.status=r2.status}else DB.guru.push({id:uid(),...r2});n++;return}
   if(s){if(!c[2]||/^nama/i.test(c[2]))return;DB.siswa.push({id:uid(),nis:c[0],nisn:c[1],nama:c[2],kelas:c[3],jk:(c[4]||'L').toUpperCase().slice(0,1),ayah:c[5]||'',ibu:c[6]||'',hpayah:c[7]||'',hpibu:c[8]||'',alamat:c[9]||'',tp:c[10]||curTP()});n++}
@@ -547,53 +548,63 @@ const isKs=()=>isAdm()||isBK()||stNow().split(', ').includes('Waka Kesiswaan');
 const SKL=()=>esc(DB.set.sekolah||'SMA NEGERI 1 KOTA GAJAH');
 const KSM={
  profil:{t:'Profil & Program Kerja',i:'🏛️',d:'Visi misi kesiswaan, struktur organisasi (Waka Kesiswaan, Pembina, Guru Wali, BK), dan program kerja tahunan.'},
- organisasi:{t:'Organisasi & Ekstrakurikuler',i:'🎽',d:'Profil OSIS/MPK, daftar ekstrakurikuler, jadwal latihan, dan pendaftaran ekskul daring.'},
- kegiatan:{t:'Kegiatan Siswa & Hari Besar',i:'🎉',d:'Galeri foto/video, jadwal kegiatan rutin (MPLS, LDKS, Class Meeting, Campus Expo), PHBN/PHBI.'},
+ organisasi:{t:'Organisasi & Ekstrakurikuler',i:'🎽',d:'MPK, OSIS, PIKR, dan Ekstrakurikuler beserta jadwal latihannya.'},
+ kegiatan:{t:'Kegiatan Siswa & Hari Besar',i:'🎉',d:'Galeri foto/video dan daftar kegiatan: SPMB, MPLS, Pemilu, LDKS, Class Meeting, Career Days, PHBN, PHBI, Bakti Sosial, dan lainnya.'},
  prestasi:{t:'Prestasi Siswa',i:'🏆',d:'Etalase prestasi akademik dan non-akademik: foto piala, profil siswa berprestasi, rekap kejuaraan.'},
- layanan:{t:'Layanan & Tata Tertib',i:'📘',d:'Aturan sekolah, pedoman poin pelanggaran/prestasi, layanan konseling BK, beasiswa, dan alumni.'},
- alumni:{t:'Penelusuran Alumni & Karir',i:'🎓',d:'Data alumni: tahun lulus, WhatsApp aktif, domisili, dan kegiatan (kuliah, bekerja, berwirausaha).'},
+ layanan:{t:'Layanan & Tata Tertib',i:'📘',d:'Aturan dan tata tertib sekolah, pedoman poin perilaku positif/negatif, dan informasi beasiswa.'},
+ alumni:{t:'Penelusuran Alumni & Karir',i:'🎓',d:'Data alumni: kuliah, bekerja, berwirausaha, dan kedinasan.'},
  unduhan:{t:'Unduhan & Laporan',i:'📥',d:'Format surat (izin tidak masuk, keterangan aktif), SOP, dan Laporan Pertanggungjawaban (LPJ) kegiatan.'}};
-const KJ=['MPLS','LDKS','Class Meeting','Campus Expo','PHBN','PHBI','Kegiatan Lainnya'],KTK=['Sekolah','Kecamatan','Kabupaten','Provinsi','Nasional','Internasional'],
- KHR=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'],KALS=['Kuliah','Studi Lanjutan','Bekerja','Berwirausaha'],
- KATR=['Tata Tertib','Layanan BK','Beasiswa','Alumni','Lainnya'],KUND=['Format Surat','SOP','LPJ Kegiatan','Lainnya'];
+const KJ=['SPMB','MPLS','Pemilu','Rapat Pleno','LDKS','Class Meeting','Career Days','PHBN','PHBI','Literasi','Pembiasaan Ibadah','Jumat Bersih/Adiwiyata','Deklarasi Anti Bullying/Ramah Anak','Gelar Karya','Skrining Kesehatan','Bakti Sosial','Kegiatan Lainnya'],KTK=['Sekolah','Kecamatan','Kabupaten','Provinsi','Nasional','Internasional'],
+ KHR=['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'],KALS=['Kuliah','Bekerja','Berwirausaha','Kedinasan'],
+ KATR=['Tata Tertib','Beasiswa','Lainnya'],KUND=['Format Surat','SOP','LPJ Kegiatan','Lainnya'];
+const KOJ=['MPK','OSIS','PIKR','Ekstrakurikuler'],JALUR=['SNBP','SNBT','PTKIN','UM-PTKIN','PMDP','Mandiri','Prestasi'],BEAS=['Tidak Ada','KIP-Kuliah','Beasiswa Prestasi','Beasiswa Unggulan','Beasiswa LPDP','Beasiswa Swasta'],JDIN=['Ikatan Dinas Nasional','Jalur Pembibitan Daerah','Jalur Mandiri Kedinasan'];
 const ekskulList=()=>DB.ksorg.filter(o=>o.jenis=='Ekstrakurikuler').map(o=>o.nama);
 const byDesc=f=>(a,b)=>String(b[f]||'').localeCompare(String(a[f]||'')),byAsc=f=>(a,b)=>String(a[f]||'').localeCompare(String(b[f]||''),'id',{numeric:true});
 // f: [nama, label, tipe, opsi, wajib]
+const KAC=[['status','Kegiatan Saat Ini','sel',KALS,1,'ksAluSw(this)'],['nama','Nama Lengkap','text',0,1],['tahun','Tahun Lulus','num',0,1],['wa','Nomor WhatsApp Aktif','tel'],['domisili','Domisili / Tempat Tinggal','text']],
+ KAS={Kuliah:[['pt','Nama Perguruan Tinggi','text',0,1],['prodi','Program Studi','text'],['jalur','Jalur Masuk','dl',JALUR],['beasiswa','Status Beasiswa (pilih atau ketik nama beasiswa)','dl',BEAS]],
+ Bekerja:[['instansi','Nama Perusahaan / Instansi / Lembaga','text',0,1],['sektor','Bidang Industri / Sektor','text'],['jabatan','Jabatan / Posisi Pekerjaan','text'],['thkerja','Tahun Mulai Bekerja','num']],
+ Berwirausaha:[['usaha','Nama Usaha / Brand','text',0,1],['bidang','Bidang Usaha','text'],['skala','Skala Usaha / Media Pemasaran','text'],['alamat','Alamat','text'],['narasumber','Bersedia Menjadi Narasumber','sel',['Ya','Tidak']]],
+ Kedinasan:[['sekdin','Nama Sekolah Kedinasan','text',0,1],['kemen','Kementerian / Lembaga','text'],['prodin','Program Studi / Jurusan','text'],['thdin','Tahun Masuk Pendidikan','num'],['jalurdin','Jalur Seleksi','dl',JDIN]]},
+ KAT=[['ket','Keterangan','area']];
 const KF={
- ksstr:{t:'Struktur Organisasi Kesiswaan',f:[['urut','No. Urut','num'],['jabatan','Jabatan','dl',['Waka Kesiswaan','Pembina OSIS','Pembina MPK','Koordinator Guru Wali','Guru Wali','Guru BK','Wali Kelas','Staf Kesiswaan'],1],['nama','Nama','text',0,1],['nip','NIP / ID','text'],['tugas','Tugas Pokok','area']],c:['urut','jabatan','nama','nip','tugas'],s:byAsc('urut')},
+ ksstr:{t:'Struktur Organisasi Kesiswaan',f:[['urut','No. Urut','num'],['jabatan','Jabatan','dl',['Waka Kesiswaan','Pembina OSIS','Pembina MPK','Koordinator Guru Wali','Guru Wali','Guru BK','Wali Kelas','Staf Kesiswaan'],1],['nama','Nama (pilih dari data guru)','gr',0,1],['nip','NIP / ID (otomatis dari data guru)','text'],['tugas','Tugas Pokok','area']],c:['urut','jabatan','nama','nip','tugas'],s:byAsc('urut')},
  kspro:{t:'Program Kerja Tahunan',f:[['tp','Tahun Pelajaran','text',0,1],['kegiatan','Kegiatan / Program','text',0,1],['bidang','Bidang','dl',['Kepemimpinan & Organisasi','Ekstrakurikuler','Pembinaan Karakter','Prestasi','Kesejahteraan Siswa','Kegiatan Hari Besar','Kemitraan & Alumni']],['waktu','Waktu Pelaksanaan','text'],['sasaran','Sasaran','text'],['pj','Penanggung Jawab','text'],['anggaran','Anggaran','text'],['status','Status','sel',['Direncanakan','Berjalan','Terlaksana','Ditunda']],['ket','Keterangan','area']],c:['kegiatan','bidang','waktu','sasaran','pj','anggaran','status'],s:byAsc('waktu')},
- ksorg:{t:'Organisasi / Ekstrakurikuler',f:[['jenis','Jenis','sel',['OSIS','MPK','Ekstrakurikuler'],1],['nama','Nama','text',0,1],['pembina','Pembina','text'],['ketua','Ketua','text'],['hari','Hari Latihan','dl',KHR],['jam','Jam Latihan','text'],['tempat','Tempat','text'],['deskripsi','Deskripsi / Program Unggulan','area'],['foto','Foto / Logo','foto']],c:['nama','pembina','ketua','hari','jam','tempat','_pd'],l:{_pd:'Pendaftar (diterima/total)'},s:byAsc('nama')},
+ ksorg:{t:'Organisasi',f:[['jenis','Jenis Organisasi','sel',KOJ,1],['nama','Nama Organisasi','text',0,1],['pembina','Pembina','text'],['ketua','Ketua','text'],['deskripsi','Deskripsi / Program Unggulan','area'],['foto','Foto / Logo','foto']],c:['foto','jenis','nama','pembina','ketua','deskripsi'],s:(a,b)=>KOJ.indexOf(a.jenis)-KOJ.indexOf(b.jenis)||String(a.nama||'').localeCompare(String(b.nama||''))},
+ ksjadwal:{t:'Jadwal Latihan',f:[['ekskul','Nama Ekstrakurikuler','dl',ekskulList,1],['hari','Jadwal Latihan (Hari)','dl',KHR,1],['waktu','Waktu','text'],['tempat','Tempat','text'],['deskripsi','Deskripsi / Program Unggulan','area'],['pengurus','Nama Pengurus','text'],['foto','Foto / Logo','foto']],c:['foto','ekskul','hari','waktu','tempat','deskripsi','pengurus'],s:(a,b)=>String(a.ekskul||'').localeCompare(String(b.ekskul||''))||KHR.indexOf(a.hari)-KHR.indexOf(b.hari)},
  ksdaftar:{t:'Pendaftaran Ekstrakurikuler',f:[['tanggal','Tanggal','date'],['nis','NIS','text',0,1],['nama','Nama Siswa','text',0,1],['kelas','Kelas','text'],['ekskul','Ekstrakurikuler','sel',ekskulList,1],['hp','No. HP / WhatsApp','text'],['alasan','Alasan / Motivasi','area'],['status','Status','sel',['Menunggu','Diterima','Ditolak']]],c:['tanggal','nama','kelas','ekskul','hp','status'],s:byDesc('tanggal')},
  ksgiat:{t:'Kegiatan Siswa & Hari Besar',f:[['jenis','Jenis Kegiatan','sel',KJ,1],['nama','Nama Kegiatan','text',0,1],['tanggal','Tanggal','date',0,1],['tempat','Tempat','text'],['ket','Uraian Singkat','area'],['foto','Foto Dokumentasi','foto'],['video','Link Video / Album (YouTube, Drive)','url']],c:['tanggal','jenis','nama','tempat','ket'],s:byDesc('tanggal')},
  ksprs:{t:'Prestasi Siswa',f:[['tanggal','Tanggal','date',0,1],['nama','Nama Siswa / Tim','text',0,1],['kelas','Kelas','text'],['lomba','Nama Lomba / Kejuaraan','text',0,1],['bidang','Bidang','sel',['Akademik','Non-Akademik'],1],['tingkat','Tingkat','sel',KTK],['juara','Peringkat / Juara','text'],['penyelenggara','Penyelenggara','text'],['pembina','Guru Pembina','text'],['ket','Keterangan','area'],['foto','Foto Piala / Siswa','foto']],c:['tanggal','nama','kelas','lomba','bidang','tingkat','juara'],s:byDesc('tanggal')},
  ksatur:{t:'Informasi Layanan & Tata Tertib',f:[['kategori','Kategori','sel',KATR,1],['judul','Judul','text',0,1],['isi','Isi / Uraian','area'],['link','Link Dokumen (opsional)','url']],c:['kategori','judul','isi','link'],s:byAsc('kategori')},
- ksalu:{t:'Data Alumni',f:[['nama','Nama Lengkap','text',0,1],['tahun','Tahun Lulus','num',0,1],['wa','Nomor WhatsApp Aktif','tel'],['domisili','Domisili / Tempat Tinggal','text'],['status','Kegiatan Saat Ini','sel',KALS,1],['instansi','Nama Kampus & Prodi / Perusahaan / Usaha','text'],['ket','Keterangan','area']],c:['nama','tahun','wa','domisili','status','instansi'],s:(a,b)=>(b.tahun||0)-(a.tahun||0)||String(a.nama).localeCompare(b.nama)},
+ ksalu:{t:'Data Alumni',f:[...KAC,...Object.values(KAS).flat(),...KAT],fx:st=>[...KAC,...(KAS[st]||KAS.Kuliah),...KAT],c:['nama','tahun','wa','domisili','status','_det'],l:{_det:'Detail Kegiatan'},s:(a,b)=>(b.tahun||0)-(a.tahun||0)||String(a.nama).localeCompare(String(b.nama))},
  ksunduh:{t:'Dokumen Unduhan & Laporan',f:[['kategori','Kategori','sel',KUND,1],['judul','Judul Dokumen','text',0,1],['tanggal','Tanggal','date'],['link','Link Unduhan (Google Drive, dll)','url'],['ket','Keterangan','area']],c:['kategori','judul','tanggal','link','ket'],s:byAsc('kategori')}};
 const waNum=v=>{v=String(v||'').replace(/\D/g,'');return v.startsWith('0')?'62'+v.slice(1):v};
 const cp=(k)=>(DB[k]||[]).slice().sort(KF[k].s||(()=>0));
 let KSF={foto:''};
 const ksLines=t=>String(t||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
 const ksOpt=o=>typeof o=='function'?o():(o||[]);
-function ksInp(f,r){const [n,l,t,o0,rq]=f,o=ksOpt(o0),v=r[n]??'';let h;
- if(t=='sel')h=`<select name="${n}">${(!v||o.includes(v)?o:[v,...o]).map(x=>`<option ${x==v?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
+function ksInp(f,r){const [n,l,t,o0,rq,oc]=f,o=ksOpt(o0),v=r[n]??'',ch=oc?` onchange="${oc}"`:'';let h;
+ if(t=='sel')h=`<select name="${n}"${ch}>${(!v||o.includes(v)?o:[v,...o]).map(x=>`<option ${x==v?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
  else if(t=='dl')h=`<input name="${n}" list="dl_${n}" value="${esc(v)}" autocomplete="off" placeholder="Pilih atau ketik sendiri"><datalist id="dl_${n}">${o.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
+ else if(t=='gr')h=`<input name="${n}" list="dl_guru" value="${esc(v)}" autocomplete="off" oninput="ksGuruFill(this)" placeholder="Pilih / ketik nama guru"><datalist id="dl_guru">${DB.guru.map(g=>`<option value="${esc(g.nama)}">${esc(g.nip||'')}</option>`).join('')}</datalist>`;
  else if(t=='area')h=`<textarea name="${n}" rows="3">${esc(v)}</textarea>`;
  else if(t=='foto')h=`<input type="file" accept="image/*" onchange="ksFoto(this)"><div id="ksfp" style="margin-top:6px">${v?`<img src="${v}" alt="" style="max-height:110px;border-radius:12px">`:''}</div>${v?'<label style="display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="ksfx" style="width:auto"> Hapus foto ini</label>':''}`;
  else h=`<input name="${n}" type="${t}" value="${esc(v)}">`;
  return `<label>${l}${rq?' *':''}</label>${h}`}
 function ksFoto(inp){const f=inp.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);KSF.foto=c.toDataURL('image/jpeg',.72);$('#ksfp').innerHTML=`<img src="${KSF.foto}" alt="" style="max-height:110px;border-radius:12px">`};im.src=rd.result};rd.readAsDataURL(f)}
+function ksGuruFill(el){const g=DB.guru.find(x=>String(x.nama).trim()==el.value.trim()),f=el.form&&el.form.elements.nip;if(g&&f)f.value=g.nip||''}
+function ksAluSw(sel){const f=sel.form,o=Object.fromEntries(new FormData(f));if(f.id=='pf')return pubAlumni(sel.value,o);ksForm('ksalu',f.dataset.id||null,{...o,status:sel.value})}
 function ksForm(k,id,pre){if(!isKs()){toast('Anda tidak memiliki akses untuk mengubah data ini');return}
- const m=KF[k],r=id?DB[k].find(x=>x.id==id):{tanggal:today(),tp:curTP(),status:k=='ksdaftar'?'Menunggu':undefined,...(pre||{})};KSF.foto=r.foto||'';
- if(k=='ksdaftar'&&!ekskulList().length){toast('Tambahkan data Ekstrakurikuler terlebih dahulu');return}
- dlg.innerHTML=`<form method="dialog" id="fm"><h2>${id?'Ubah':'Tambah'} – ${m.t}</h2>${m.f.map(f=>ksInp(f,r)).join('')}<div class="row"><button type="button" class="g" onclick="dlg.close()">Batal</button><button>Simpan</button></div></form>`;dlg.showModal();
+ const m=KF[k],rec=id?DB[k].find(x=>x.id==id):null,r=rec?{...rec,...(pre||{})}:{tanggal:today(),tp:curTP(),...(pre||{})};if(k=='ksalu'&&!r.status)r.status='Kuliah';const fl=m.fx?m.fx(r.status):m.f;KSF.foto=r.foto||'';
+ dlg.innerHTML=`<form method="dialog" id="fm" data-id="${id||''}"><h2>${id?'Ubah':'Tambah'} – ${m.t}</h2>${fl.map(f=>ksInp(f,r)).join('')}<div class="row"><button type="button" class="g" onclick="dlg.close()">Batal</button><button>Simpan</button></div></form>`;if(!dlg.open)dlg.showModal();
  $('#fm').onsubmit=e=>{const o=Object.fromEntries(new FormData(e.target));
-  m.f.forEach(f=>{if(f[2]=='foto'){const x=$('#ksfx');o[f[0]]=x&&x.checked?'':KSF.foto}});
-  const miss=m.f.find(f=>f[4]&&!String(o[f[0]]||'').trim());if(miss){e.preventDefault();toast(miss[1]+' wajib diisi');return}
-  if(id)Object.assign(r,o);else DB[k].push({id:uid(),...o});save();route()}}
+  fl.forEach(f=>{if(f[2]=='foto'){const x=$('#ksfx');o[f[0]]=x&&x.checked?'':KSF.foto}});
+  const miss=fl.find(f=>f[4]&&!String(o[f[0]]||'').trim());if(miss){e.preventDefault();toast(miss[1]+' wajib diisi');return}
+  if(rec)Object.assign(rec,o);else DB[k].push({id:uid(),...o});save();route()}}
 function ksDel(k,id){if(!isKs()){toast('Anda tidak memiliki akses');return}ask('Hapus data ini?',()=>{DB[k]=DB[k].filter(x=>x.id!=id);save();route()})}
 function ksSet(k,id,st){const r=DB[k].find(x=>x.id==id);if(r&&isKs()){r.status=st;save();route()}}
 function ksCell(k,c,r){const m=KF[k],f=m.f.find(x=>x[0]==c)||[],v=r[c];
- if(c=='_pd'){const L=DB.ksdaftar.filter(d=>d.ekskul==r.nama);return r.jenis=='Ekstrakurikuler'?L.filter(d=>d.status=='Diterima').length+' / '+L.length:'-'}
+ if(c=='_det')return esc(aluDet(r))||'-';
  if(f[2]=='foto')return v?`<img src="${v}" alt="" style="height:44px;border-radius:8px">`:'-';
  if(f[2]=='url')return v?`<a class="lk" href="${esc(v)}" target="_blank" rel="noopener">Buka ↗</a>`:'-';
  if(f[2]=='date')return v?dt(v):'-';
@@ -605,22 +616,23 @@ function ksCell(k,c,r){const m=KF[k],f=m.f.find(x=>x[0]==c)||[],v=r[c];
 function ksTbl(k,rows,cols,opt={}){const m=KF[k],cs=cols||m.c,w=isKs()&&!opt.ro,lab=c=>(m.l&&m.l[c])||(m.f.find(x=>x[0]==c)||[])[1]||c;
  return `<div class="tw"><table><thead><tr><th>No</th>${cs.map(c=>`<th>${lab(c)}</th>`).join('')}${w?'<th class="np">Aksi</th>':''}</tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td>${cs.map(c=>`<td>${ksCell(k,c,r)}</td>`).join('')}${w?`<td class="np" style="white-space:nowrap">${opt.extra?opt.extra(r):''}<button class="g s" onclick="ksForm('${k}','${r.id}')">Ubah</button><button class="d" onclick="ksDel('${k}','${r.id}')">Hapus</button></td>`:''}</tr>`).join('')||`<tr><td colspan="${cs.length+2}" class="empty">Belum ada data.</td></tr>`}</tbody></table></div>`}
 const ksAdd=(k,lbl,pre)=>isKs()?`<button onclick="ksForm('${k}',null,${esc(JSON.stringify(pre||{}))})">+ ${lbl||'Tambah Data'}</button>`:'';
+const ksUpBtn=(k,pre,lbl)=>isKs()?`<button class="g" onclick="ksUp('${k}',${esc(JSON.stringify(pre||{}))})">📊 ${lbl||'Upload Excel'}</button>`:'';
 function ksPrint(t){const o=document.title;document.title=t+' - '+today();try{window.print()}catch(e){toast('Gunakan Ctrl+P untuk mencetak')}document.title=o}
 const ksPH=t=>`<div class="ph">${logoP()}<h2>${esc(t.toUpperCase())}</h2><b>${SKL()}</b><br>Dicetak: ${tglC()}</div>`;
 const ksSec=(t,extra,body)=>`<div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0">${t}</h3><span class="np" style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">${extra||''}</span></div>${body}</div>`;
-function ksFrame(sub,body,land,tools){const m=KSM[sub];
+function ksFrame(sub,body,land,tools,pl){const m=KSM[sub],pb=`<button onclick="ksPrint('${m.t.replace(/'/g,'')}')">🖨 Cetak PDF</button>`;
  return `<div class="${land?'landp':''}"><div class="np tabs" style="margin-bottom:10px"><button class="g" onclick="location.hash='kesiswaan'">⌂ Dashboard</button>${Object.entries(KSM).map(([x,v])=>`<button class="${x==sub?'on':'g'}" onclick="location.hash='kesiswaan/${x}'">${v.i} ${v.t}</button>`).join('')}</div>
  <h2 class="np">${m.i} ${m.t}</h2><p class="sub np">${m.d}</p>
- <div class="tools np"><button onclick="ksPrint('${m.t.replace(/'/g,'')}')">🖨 Cetak PDF</button>${tools||''}</div>${ksPH(m.t)}${body}</div>`}
+ <div class="tools np">${pl?'':pb}${tools||''}${pl?pb:''}</div>${ksPH(m.t)}${body}</div>`}
 function ksBind(id,key){const e=$('#'+id);if(!e)return;e.oninput=ev=>{Q[key]=ev.target.value;const p=ev.target.selectionStart;route();const i=$('#'+id);i.focus();i.setSelectionRange(p,p)}}
 const ksPubLink=h=>location.href.split('#')[0]+'#'+h;
 function ksCopy(h){const u=ksPubLink(h);(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('Link disalin'),()=>prompt('Salin link ini:',u))}
 
 /* ---------- Dashboard Kesiswaan ---------- */
-function ksDash(){const cnt={profil:DB.ksstr.length+DB.kspro.length,organisasi:DB.ksorg.length,kegiatan:DB.ksgiat.length,prestasi:DB.ksprs.length,layanan:DB.ksatur.length,alumni:DB.ksalu.length,unduhan:DB.ksunduh.length},
+function ksDash(){const cnt={profil:DB.ksstr.length+DB.kspro.length,organisasi:DB.ksorg.length+DB.ksjadwal.length,kegiatan:DB.ksgiat.length,prestasi:DB.ksprs.length,layanan:DB.ksatur.length,alumni:DB.ksalu.length,unduhan:DB.ksunduh.length},
  mn=DB.ksdaftar.filter(d=>d.status=='Menunggu').length;
  $('#app').innerHTML=`<div class="hero"><span class="tg">Kesiswaan</span><h2>Dashboard Kesiswaan</h2><p>Pusat informasi program, organisasi, kegiatan, prestasi, layanan, dan alumni ${SKL()}.</p></div>
- <div class="grid"><div class="stat"><b>${DB.ksorg.filter(o=>o.jenis=='Ekstrakurikuler').length}</b><span>Ekstrakurikuler</span></div><div class="stat"><b>${DB.ksgiat.length}</b><span>Kegiatan tercatat</span></div><div class="stat"><b>${DB.ksprs.length}</b><span>Prestasi siswa</span></div><div class="stat"><b>${DB.ksalu.length}</b><span>Alumni terdata</span></div><div class="stat"><b>${mn}</b><span>Pendaftar ekskul menunggu</span></div></div>
+ <div class="grid"><div class="stat"><b>${DB.ksorg.filter(o=>o.jenis=='Ekstrakurikuler').length}</b><span>Ekstrakurikuler</span></div><div class="stat"><b>${DB.ksgiat.length}</b><span>Kegiatan tercatat</span></div><div class="stat"><b>${DB.ksprs.length}</b><span>Prestasi siswa</span></div><div class="stat"><b>${DB.ksalu.length}</b><span>Alumni terdata</span></div></div>
  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr))">${Object.entries(KSM).map(([x,v])=>`<div class="card kst" onclick="location.hash='kesiswaan/${x}'" role="link" tabindex="0" onkeydown="if(event.key=='Enter')location.hash='kesiswaan/${x}'"><div class="kic">${v.i}</div><h3>${v.t}</h3><p class="sub" style="margin:0 0 8px">${v.d}</p><span class="bd">${cnt[x]} data</span></div>`).join('')}</div>
  ${isKs()?'':'<p class="sub">Anda dapat melihat dan mencetak informasi kesiswaan. Perubahan data hanya dapat dilakukan oleh admin, Guru BK, atau Waka Kesiswaan.</p>'}`}
 
@@ -629,56 +641,66 @@ function ksVisi(){if(!isKs())return;dlg.innerHTML=`<form method="dialog" id="fm"
  $('#fm').onsubmit=e=>{const o=Object.fromEntries(new FormData(e.target));DB.set.ksvisi=o.v;DB.set.ksmisi=o.m;DB.set.kstujuan=o.t;save();route()}}
 function ksProfil(){const tps=[...new Set([curTP(),...DB.kspro.map(p=>p.tp).filter(Boolean)])].sort().reverse(),tp=Q.kstp||tps[0],pro=cp('kspro').filter(p=>p.tp==tp),str=cp('ksstr'),ol=t=>ksLines(t).length?'<ol style="margin:4px 0;padding-left:22px">'+ksLines(t).map(x=>`<li>${esc(x)}</li>`).join('')+'</ol>':'<p class="sub">Belum diisi.</p>';
  const body=ksSec('Visi, Misi, dan Tujuan Kesiswaan',isKs()?'<button class="g s" onclick="ksVisi()">Ubah</button>':'',`<b>Visi</b><p style="margin:4px 0 12px">${esc(DB.set.ksvisi)||'<span class="sub">Belum diisi.</span>'}</p><b>Misi</b>${ol(DB.set.ksmisi)}<b>Tujuan</b>${ol(DB.set.kstujuan)}`)
- +ksSec('Struktur Organisasi Kesiswaan',ksAdd('ksstr','Tambah Jabatan'),str.length?`<div class="ksgrid">${str.map(s=>`<div class="ksp"><small>${esc(s.jabatan)}</small><b>${esc(s.nama)}</b><span>${s.nip?'NIP / ID '+esc(s.nip):''}</span>${s.tugas?`<em>${esc(s.tugas)}</em>`:''}${isKs()?`<div class="np"><button class="g s" onclick="ksForm('ksstr','${s.id}')">Ubah</button><button class="d" onclick="ksDel('ksstr','${s.id}')">Hapus</button></div>`:''}</div>`).join('')}</div>`:'<p class="sub">Belum ada data struktur organisasi.</p>')
- +ksSec('Program Kerja Tahunan',`<select onchange="Q.kstp=this.value;route()" style="width:auto">${tps.map(t=>`<option ${t==tp?'selected':''}>${esc(t)}</option>`).join('')}</select>${ksAdd('kspro','Tambah Program',{tp})}`,`<p class="sub" style="margin:0 0 8px">Tahun Pelajaran ${esc(tp)}</p>`+ksTbl('kspro',pro))
+ +ksSec('Struktur Organisasi Kesiswaan','',str.length?`<div class="ksgrid">${str.map(s=>`<div class="ksp"><small>${esc(s.jabatan)}</small><b>${esc(s.nama)}</b><span>${s.nip?'NIP / ID '+esc(s.nip):''}</span>${s.tugas?`<em>${esc(s.tugas)}</em>`:''}${isKs()?`<div class="np"><button class="g s" onclick="ksForm('ksstr','${s.id}')">Ubah</button><button class="d" onclick="ksDel('ksstr','${s.id}')">Hapus</button></div>`:''}</div>`).join('')}</div>`:'<p class="sub">Belum ada data struktur organisasi.</p>')
+ +ksSec('Program Kerja Tahunan',`<select onchange="Q.kstp=this.value;route()" style="width:auto">${tps.map(t=>`<option ${t==tp?'selected':''}>${esc(t)}</option>`).join('')}</select>`,`<p class="sub" style="margin:0 0 8px">Tahun Pelajaran ${esc(tp)}</p>`+ksTbl('kspro',pro))
  +`<div class="sign"><div>Mengetahui,<br>Kepala Sekolah<br><br><br><br><u>${esc(kgNama()||'……………')}</u></div><div>Waka Kesiswaan<br><br><br><br><u>${esc((str.find(s=>s.jabatan=='Waka Kesiswaan')||{}).nama||'……………')}</u></div></div>`;
- $('#app').innerHTML=ksFrame('profil',body,true)}
+ const tools=ksAdd('ksstr','Tambah Jabatan')+(isKs()?`<button class="g" onclick="ksWord('ksstr')">📄 Upload Word Jabatan</button>`:'')+ksAdd('kspro','Tambah Program',{tp})+(isKs()?`<button class="g" onclick="ksWord('kspro',${esc(JSON.stringify({tp}))})">📄 Upload Word Program</button>`:'');
+ $('#app').innerHTML=ksFrame('profil',body,true,tools)}
 const kgNama=()=>{const g=DB.guru.find(x=>x.id==DB.set.kep);return (g&&g.nama)||DB.set.kepsek||''},kgNip=()=>{const g=DB.guru.find(x=>x.id==DB.set.kep);return (g&&g.nip)||DB.set.nipk||''};
 
 /* ---------- 2. Organisasi & Ekstrakurikuler ---------- */
-function ksOrg(){const org=cp('ksorg'),oc=org.filter(o=>o.jenis!='Ekstrakurikuler'),ek=org.filter(o=>o.jenis=='Ekstrakurikuler'),pend=cp('ksdaftar'),
- card=o=>`<div class="ksp">${o.foto?`<img src="${o.foto}" alt="" style="width:100%;max-height:150px;object-fit:cover;border-radius:12px;margin-bottom:8px">`:''}<small>${esc(o.jenis)}</small><b>${esc(o.nama)}</b><span>Ketua: ${esc(o.ketua||'-')} · Pembina: ${esc(o.pembina||'-')}</span>${o.deskripsi?`<em>${esc(o.deskripsi)}</em>`:''}${isKs()?`<div class="np"><button class="g s" onclick="ksForm('ksorg','${o.id}')">Ubah</button><button class="d" onclick="ksDel('ksorg','${o.id}')">Hapus</button></div>`:''}</div>`,
- ex=r=>r.status=='Menunggu'?`<button class="g s" onclick="ksSet('ksdaftar','${r.id}','Diterima')">Terima</button><button class="g s" onclick="ksSet('ksdaftar','${r.id}','Ditolak')">Tolak</button>`:'';
- const body=ksSec('Profil OSIS & MPK',ksAdd('ksorg','Tambah OSIS / MPK',{jenis:'OSIS'}),oc.length?`<div class="ksgrid">${oc.map(card).join('')}</div>`:'<p class="sub">Belum ada profil OSIS / MPK.</p>')
- +ksSec('Daftar Ekstrakurikuler & Jadwal Latihan',ksAdd('ksorg','Tambah Ekskul',{jenis:'Ekstrakurikuler'}),ksTbl('ksorg',ek,['nama','pembina','ketua','hari','jam','tempat','_pd']))
- +ksSec('Pendaftaran Ekskul Daring',`<button class="g s" onclick="ksCopy('daftar-ekskul')">🔗 Salin link formulir siswa</button>${ksAdd('ksdaftar','Input Manual')}`,`<p class="sub np" style="margin:0 0 8px">Bagikan link formulir ke siswa: <b>${esc(ksPubLink('daftar-ekskul'))}</b>. Siswa mengisi NIS, nama, dan ekskul pilihan; pendaftar muncul di tabel ini dengan status <i>Menunggu</i>.</p>`+ksTbl('ksdaftar',pend,null,{extra:ex}));
- $('#app').innerHTML=ksFrame('organisasi',body,true)}
+function ksOrg(){const j=Q.kso||'',rows=cp('ksorg').filter(o=>!j||o.jenis==j),jd=cp('ksjadwal'),
+ chips=['',...KOJ].map(x=>`<button class="${x==j?'on':'g'}" onclick="Q.kso='${x}';route()">${x||'Semua'}</button>`).join('');
+ const body=`<div class="tabs np" style="flex-wrap:wrap">${chips}</div>`
+ +ksSec('Organisasi MPK / OSIS / PIKR / Ekstrakurikuler'+(j?' – '+esc(j):''),'',ksTbl('ksorg',rows))
+ +ksSec('Jadwal Latihan','',ksTbl('ksjadwal',jd));
+ const tools=ksAdd('ksorg','Tambah Organisasi',j?{jenis:j}:{})+ksUpBtn('ksorg',j?{jenis:j}:{},'Upload Excel Organisasi')+ksAdd('ksjadwal','Tambah Jadwal Latihan')+ksUpBtn('ksjadwal',{},'Upload Excel Jadwal');
+ $('#app').innerHTML=ksFrame('organisasi',body,true,tools,1)}
 
 /* ---------- 3. Kegiatan Siswa & Hari Besar ---------- */
 function ksGiat(){const j=Q.ksj||'',all=cp('ksgiat'),rows=all.filter(g=>!j||g.jenis==j),gal=rows.filter(g=>g.foto||g.video),
  chips=['',...KJ].map(x=>`<button class="${(x==j)?'on':'g'}" onclick="Q.ksj='${x}';route()">${x||'Semua'}</button>`).join('');
  const body=`<div class="tabs np" style="flex-wrap:wrap">${chips}</div>`
- +ksSec('Jadwal & Daftar Kegiatan'+(j?' – '+esc(j):''),ksAdd('ksgiat','Tambah Kegiatan',j?{jenis:j}:{}),ksTbl('ksgiat',rows))
+ +ksSec('Jadwal & Daftar Kegiatan'+(j?' – '+esc(j):''),'',ksTbl('ksgiat',rows))
  +ksSec('Galeri Foto & Video','',gal.length?`<div class="ksgal">${gal.map(g=>`<figure>${g.foto?`<img src="${g.foto}" alt="${esc(g.nama)}">`:'<div class="ksnv">🎬</div>'}<figcaption><b>${esc(g.nama)}</b><br><small>${esc(g.jenis)} · ${dt(g.tanggal)}</small>${g.video?`<br><a class="lk np" href="${esc(g.video)}" target="_blank" rel="noopener">▶ Lihat video / album</a>`:''}</figcaption></figure>`).join('')}</div>`:'<p class="sub">Belum ada foto atau video. Unggah foto pada form tambah kegiatan.</p>');
- $('#app').innerHTML=ksFrame('kegiatan',body,false)}
+ const tools=ksAdd('ksgiat','Tambah Kegiatan',j?{jenis:j}:{})+ksUpBtn('ksgiat',j?{jenis:j}:{});
+ $('#app').innerHTML=ksFrame('kegiatan',body,false,tools,1)}
 
 /* ---------- 4. Prestasi Siswa ---------- */
 function ksPrs(){const b=Q.ksb||'',all=cp('ksprs'),rows=all.filter(p=>!b||p.bidang==b),ak=all.filter(p=>p.bidang=='Akademik').length,
  tk=KTK.map(t=>[t,all.filter(p=>p.tingkat==t).length]).filter(x=>x[1]);
  const body=`<div class="grid"><div class="stat"><b>${all.length}</b><span>Total prestasi</span></div><div class="stat"><b>${ak}</b><span>Akademik</span></div><div class="stat"><b>${all.length-ak}</b><span>Non-akademik</span></div>${tk.map(x=>`<div class="stat"><b>${x[1]}</b><span>Tingkat ${x[0]}</span></div>`).join('')}</div>`
  +`<div class="tabs np">${['','Akademik','Non-Akademik'].map(x=>`<button class="${x==b?'on':'g'}" onclick="Q.ksb='${x}';route()">${x||'Semua'}</button>`).join('')}</div>`
- +ksSec('Etalase Prestasi'+(b?' – '+b:''),ksAdd('ksprs','Tambah Prestasi'),rows.length?`<div class="ksgrid">${rows.map(p=>`<div class="ksp">${p.foto?`<img src="${p.foto}" alt="" style="width:100%;height:150px;object-fit:cover;border-radius:12px;margin-bottom:8px">`:'<div class="ksnv" style="height:90px;margin-bottom:8px">🏆</div>'}<small>${esc(p.bidang)} · ${esc(p.tingkat||'')}</small><b>${esc(p.nama)}${p.kelas?' ('+esc(p.kelas)+')':''}</b><span>${esc(p.juara||'')} – ${esc(p.lomba)}</span><em>${dt(p.tanggal)}${p.pembina?' · Pembina: '+esc(p.pembina):''}</em>${isKs()?`<div class="np"><button class="g s" onclick="ksForm('ksprs','${p.id}')">Ubah</button><button class="d" onclick="ksDel('ksprs','${p.id}')">Hapus</button></div>`:''}</div>`).join('')}</div>`:'<p class="sub">Belum ada data prestasi.</p>')
+ +ksSec('Etalase Prestasi'+(b?' – '+b:''),'',rows.length?`<div class="ksgrid">${rows.map(p=>`<div class="ksp">${p.foto?`<img src="${p.foto}" alt="" style="width:100%;height:150px;object-fit:cover;border-radius:12px;margin-bottom:8px">`:'<div class="ksnv" style="height:90px;margin-bottom:8px">🏆</div>'}<small>${esc(p.bidang)} · ${esc(p.tingkat||'')}</small><b>${esc(p.nama)}${p.kelas?' ('+esc(p.kelas)+')':''}</b><span>${esc(p.juara||'')} – ${esc(p.lomba)}</span><em>${dt(p.tanggal)}${p.pembina?' · Pembina: '+esc(p.pembina):''}</em>${isKs()?`<div class="np"><button class="g s" onclick="ksForm('ksprs','${p.id}')">Ubah</button><button class="d" onclick="ksDel('ksprs','${p.id}')">Hapus</button></div>`:''}</div>`).join('')}</div>`:'<p class="sub">Belum ada data prestasi.</p>')
  +ksSec('Rekap Kejuaraan','',ksTbl('ksprs',rows,null,{ro:1}));
- $('#app').innerHTML=ksFrame('prestasi',body,false)}
+ const tools=ksAdd('ksprs','Tambah Prestasi',b?{bidang:b}:{})+ksUpBtn('ksprs',b?{bidang:b}:{});
+ $('#app').innerHTML=ksFrame('prestasi',body,false,tools,1)}
 
 /* ---------- 5. Layanan & Tata Tertib ---------- */
 function ksLay(){const A=cp('ksatur'),poin=(t,L,sg)=>`<div class="tw"><table><thead><tr><th>No</th><th>${t}</th><th>Poin</th></tr></thead><tbody>${L.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.nama)}</td><td><span class="bd ${sg=='-'?'er':'ok'}">${sg}${esc(x.poin)}</span></td></tr>`).join('')||'<tr><td colspan="3" class="empty">Belum ada data.</td></tr>'}</tbody></table></div>`,
  item=a=>`<div class="ksp" style="margin-bottom:10px"><b>${esc(a.judul)}</b><span style="white-space:pre-wrap">${esc(a.isi)}</span>${a.link?`<a class="lk np" href="${esc(a.link)}" target="_blank" rel="noopener">Buka dokumen ↗</a>`:''}${isKs()?`<div class="np"><button class="g s" onclick="ksForm('ksatur','${a.id}')">Ubah</button><button class="d" onclick="ksDel('ksatur','${a.id}')">Hapus</button></div>`:''}</div>`,
- sec=(kat,extra)=>{const L=A.filter(a=>a.kategori==kat);return ksSec(kat=='Tata Tertib'?'Aturan & Tata Tertib Sekolah':kat=='Layanan BK'?'Layanan Konseling BK':kat=='Beasiswa'?'Informasi Beasiswa':kat=='Alumni'?'Informasi Alumni':'Informasi Lainnya',ksAdd('ksatur','Tambah',{kategori:kat}),(extra||'')+(L.map(item).join('')||'<p class="sub">Belum ada informasi.</p>'))};
+ sec=(kat,extra)=>{const L=A.filter(a=>kat=='Lainnya'?!['Tata Tertib','Beasiswa'].includes(a.kategori):a.kategori==kat);return ksSec(kat=='Tata Tertib'?'Aturan & Tata Tertib Sekolah':kat=='Layanan BK'?'Layanan Konseling BK':kat=='Beasiswa'?'Informasi Beasiswa':kat=='Alumni'?'Informasi Alumni':'Informasi Lainnya',ksAdd('ksatur','Tambah',{kategori:kat})+ksUpBtn('ksatur',{kategori:kat}),(extra||'')+(L.map(item).join('')||'<p class="sub">Belum ada informasi.</p>'))};
  const body=sec('Tata Tertib')
- +ksSec('Pedoman Poin Pelanggaran & Prestasi','<span class="sub">Mengikuti pengaturan poin pada menu Catatan Siswa</span>',`<div class="two">${'<div>'+poin('Jenis Pelanggaran',DB.mn,'-')+'</div><div>'+poin('Perilaku Positif',DB.mp,'+')+'<br>'+poin('Prestasi',DB.mpr,'+')+'</div>'}</div><h3 style="margin:14px 0 6px">Tingkat tindak lanjut berdasarkan akumulasi poin negatif</h3><div class="tw"><table><thead><tr><th>Akumulasi poin</th><th>Kategori</th></tr></thead><tbody>${[['Kurang dari 20','Baik'],['20 – 30','Perlu Pembinaan'],['31 – 50','Perlu Pendekatan'],['51 – 70','Perlu Perhatian'],['71 – 90','Perlu Pendampingan'],['Lebih dari 90','Perlu Perhatian Khusus']].map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('')}</tbody></table></div>`)
- +sec('Layanan BK',`<p class="sub" style="margin:0 0 8px">Jenis layanan: ${LAY.map(esc).join(', ')}. Bidang: ${BID.map(esc).join(', ')}.</p>`)+sec('Beasiswa')+sec('Alumni')+(A.some(a=>a.kategori=='Lainnya')?sec('Lainnya'):'');
+ +ksSec('Pedoman Poin Pelanggaran & Prestasi','<span class="sub">Otomatis dari menu Catatan Siswa: Perilaku Negatif dan Perilaku Positif</span>',`<div class="two"><div>${poin('Perilaku Negatif (Pelanggaran)',DB.mn.slice().sort((a,b)=>(+b.poin||0)-(+a.poin||0)),'-')}</div><div>${poin('Perilaku Positif',DB.mp.slice().sort((a,b)=>(+b.poin||0)-(+a.poin||0)),'+')}</div></div><h3 style="margin:14px 0 6px">Tingkat tindak lanjut berdasarkan akumulasi poin negatif</h3><div class="tw"><table><thead><tr><th>Akumulasi poin</th><th>Kategori</th></tr></thead><tbody>${[['Kurang dari 20','Baik'],['20 – 30','Perlu Pembinaan'],['31 – 50','Perlu Pendekatan'],['51 – 70','Perlu Perhatian'],['71 – 90','Perlu Pendampingan'],['Lebih dari 90','Perlu Perhatian Khusus']].map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('')}</tbody></table></div>`)
+ +sec('Beasiswa')+(A.some(a=>!['Tata Tertib','Beasiswa'].includes(a.kategori))?sec('Lainnya'):'');
  $('#app').innerHTML=ksFrame('layanan',body,false)}
 
 /* ---------- 6. Penelusuran Alumni & Karir ---------- */
-function ksAlu(){const q=(Q.ksq||'').toLowerCase(),th=Q.kst||'',st=Q.kss||'',all=cp('ksalu'),
- rows=all.filter(a=>(!q||[a.nama,a.domisili,a.instansi].join(' ').toLowerCase().includes(q))&&(!th||a.tahun==th)&&(!st||a.status==st)),ths=[...new Set(all.map(a=>a.tahun).filter(Boolean))].sort((a,b)=>b-a);
- const tools=`<button class="g" onclick="ksXls()">📊 Ekspor Excel</button><button class="g" onclick="ksCopy('tracer-alumni')">🔗 Salin link formulir alumni</button>${ksAdd('ksalu','Tambah Alumni')}`;
+const aluDet=a=>({Kuliah:[a.pt||a.instansi,a.prodi,a.jalur,a.beasiswa&&'Beasiswa: '+a.beasiswa],Bekerja:[a.instansi,a.jabatan,a.sektor,a.thkerja&&'sejak '+a.thkerja],Berwirausaha:[a.usaha||a.instansi,a.bidang,a.skala,a.narasumber&&'Narasumber: '+a.narasumber],Kedinasan:[a.sekdin,a.kemen,a.prodin,a.jalurdin,a.thdin&&'masuk '+a.thdin]}[a.status]||[a.instansi]).filter(Boolean).join(' · ');
+function ksAlu(){const st=Q.kss||'',q=(Q.ksq||'').toLowerCase(),th=Q.kst||'',all=cp('ksalu'),
+ txt=a=>[a.nama,a.domisili,a.instansi,a.pt,a.prodi,a.usaha,a.sekdin,a.kemen,a.jabatan].join(' ').toLowerCase(),
+ rows=all.filter(a=>(!q||txt(a).includes(q))&&(!th||a.tahun==th)&&(!st||a.status==st)),ths=[...new Set(all.map(a=>a.tahun).filter(Boolean))].sort((a,b)=>b-a),
+ cols=st?['nama','tahun','wa','domisili',...KAS[st].map(f=>f[0]),'ket']:['nama','tahun','wa','domisili','status','_det'],
+ tabs=['',...KALS].map(x=>`<button class="${x==st?'on':'g'}" onclick="Q.kss='${x}';route()">${x||'Semua'}</button>`).join('');
+ const tools=ksAdd('ksalu','Tambah Alumni',{status:st||'Kuliah'})+ksUpBtn('ksalu',{status:st||'Kuliah'})+`<button class="g" onclick="ksXls()">📊 Ekspor Excel</button><button class="g" onclick="ksCopy('tracer-alumni')">🔗 Salin link formulir alumni</button>`;
  const body=`<div class="grid">${KALS.map(s=>`<div class="stat"><b>${all.filter(a=>a.status==s).length}</b><span>${s}</span></div>`).join('')}<div class="stat"><b>${all.length}</b><span>Total alumni terdata</span></div></div>
- <div class="tools np"><input id="ksq" placeholder="Cari nama, domisili, atau kampus / perusahaan…" value="${esc(Q.ksq||'')}"><select onchange="Q.kst=this.value;route()"><option value="">Semua tahun lulus</option>${ths.map(t=>`<option ${t==th?'selected':''}>${t}</option>`).join('')}</select><select onchange="Q.kss=this.value;route()"><option value="">Semua kegiatan</option>${KALS.map(s=>`<option ${s==st?'selected':''}>${s}</option>`).join('')}</select></div>`
- +ksTbl('ksalu',rows);
- $('#app').innerHTML=ksFrame('alumni',body,true,tools);ksBind('ksq','ksq')}
-function ksXls(){const L=cp('ksalu');if(!L.length)return toast('Belum ada data alumni');const ws=XLSX.utils.aoa_to_sheet([['No','Nama Lengkap','Tahun Lulus','Nomor WhatsApp','Domisili','Kegiatan Saat Ini','Kampus/Prodi/Perusahaan/Usaha','Keterangan'],...L.map((a,i)=>[i+1,a.nama,a.tahun,a.wa,a.domisili,a.status,a.instansi,a.ket])]),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Alumni');XLSX.writeFile(wb,'data-alumni-'+today()+'.xlsx')}
+ <div class="tabs np" style="flex-wrap:wrap">${tabs}</div>
+ <div class="tools np"><input id="ksq" placeholder="Cari nama, domisili, kampus / perusahaan / usaha…" value="${esc(Q.ksq||'')}"><select onchange="Q.kst=this.value;route()"><option value="">Semua tahun lulus</option>${ths.map(t=>`<option ${t==th?'selected':''}>${t}</option>`).join('')}</select></div>`
+ +ksTbl('ksalu',rows,cols);
+ $('#app').innerHTML=ksFrame('alumni',body,true,tools,1);ksBind('ksq','ksq')}
+function ksXls(){const L=cp('ksalu');if(!L.length)return toast('Belum ada data alumni');if(!window.XLSX)return toast('Pustaka Excel belum termuat (butuh internet)');const wb=XLSX.utils.book_new();
+ KALS.forEach(s=>{const R=L.filter(a=>a.status==s);if(!R.length)return;const c=ksKX('ksalu',s);XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['No',...c.map(x=>x[1])],...R.map((a,i)=>[i+1,...c.map(x=>a[x[0]]??'')])]),s)});
+ if(!wb.SheetNames.length)return toast('Belum ada data alumni yang dapat diekspor');XLSX.writeFile(wb,'data-alumni-'+today()+'.xlsx')}
 
 /* ---------- 7. Unduhan & Laporan ---------- */
 function ksUnd(){const A=cp('ksunduh'),sec=(kat,ttl,note)=>ksSec(ttl,ksAdd('ksunduh','Tambah',{kategori:kat}),(note||'')+ksTbl('ksunduh',A.filter(a=>a.kategori==kat),['judul','tanggal','link','ket']));
@@ -701,26 +723,85 @@ function ksLetter(j,o){const s=o.sid?sis(o.sid):{},sk=SKL(),kop=`<div class="tc"
  const fin=()=>{document.body.classList.remove('ksl');d.remove();removeEventListener('afterprint',fin)};addEventListener('afterprint',fin);
  const t=document.title;document.title=(j=='izin'?'Surat Izin Tidak Masuk':'Surat Keterangan Aktif')+' - '+(s.nama||'');try{window.print()}catch(e){toast('Gunakan Ctrl+P untuk mencetak')}document.title=t}
 
+
+/* ================= NAIK KELAS & TAHUN AJARAN ================= */
+function nxKelas(k){k=String(k||'').trim();let m=k.match(/^(XII|XI|X)(?![IVXivx])(.*)$/i);if(m){const n={X:'XI',XI:'XII'}[m[1].toUpperCase()];return n?n+m[2]:null}m=k.match(/^(10|11|12)(?!\d)(.*)$/);if(m){const n={10:'11',11:'12'}[m[1]];return n?n+m[2]:null}return null}
+function nxTP(t){const m=String(t||'').match(/(\d{4})(\D+)(\d{4})/);return m?(+m[1]+1)+m[2]+(+m[3]+1):''}
+function nkCnt(tp){const o={a:0,b:0,c:0,x:0};DB.siswa.filter(s=>s.tp==tp).forEach(s=>{const l=lvl(s.kelas);if(!l)o.x++;else if(l==10)o.a++;else if(l==11)o.b++;else o.c++});return o}
+function naikKelas(){if(!canW('siswa'))return toast('Anda tidak memiliki akses');
+ const tps=[...new Set(DB.siswa.map(s=>s.tp).filter(Boolean))].sort().reverse();if(!tps.length)return toast('Belum ada data siswa');
+ const t0=Q.tp&&tps.includes(Q.tp)?Q.tp:tps[0];
+ dlg.innerHTML=`<h3>⬆ Naik Kelas &amp; Ganti Tahun Ajaran</h3><p class="sub">Siswa kelas X naik ke XI dan kelas XI naik ke XII. Tahun Ajaran ikut berganti otomatis. Siswa kelas XII tidak ikut naik dan tetap tercatat pada tahun ajaran lamanya.</p><label>Tahun Ajaran asal</label><select id="nk1" onchange="nkUpd(1)">${tps.map(t=>`<option ${t==t0?'selected':''}>${esc(t)}</option>`).join('')}</select><label>Tahun Ajaran tujuan (otomatis, boleh diubah manual)</label><input id="nk2" value="${esc(nxTP(t0))}" placeholder="mis. 2026/2027" autocomplete="off"><p class="sub" id="nkp" style="margin-top:10px"></p><div class="row"><button type="button" class="g" onclick="dlg.close()">Batal</button><button type="button" onclick="nkGo()">Naik Kelas Sekarang</button></div>`;dlg.showModal();nkUpd()}
+function nkUpd(ch){const t=$('#nk1').value;if(ch)$('#nk2').value=nxTP(t);const c=nkCnt(t);$('#nkp').innerHTML=`<b>${c.a}</b> siswa kelas X → XI · <b>${c.b}</b> siswa kelas XI → XII · <b>${c.c}</b> siswa kelas XII tidak ikut naik${c.x?` · <b>${c.x}</b> siswa dengan nama kelas tidak dikenali (dilewati)`:''}`}
+function nkGo(){const t=$('#nk1').value,n=$('#nk2').value.trim();if(!/^\d{4}\D+\d{4}$/.test(n))return toast('Isi Tahun Ajaran tujuan, mis. 2026/2027');if(n==t)return toast('Tahun Ajaran tujuan harus berbeda dari tahun asal');
+ const L=DB.siswa.filter(s=>s.tp==t&&nxKelas(s.kelas));if(!L.length)return toast('Tidak ada siswa kelas X/XI pada tahun ajaran ini');
+ ask(`Naikkan ${L.length} siswa ke kelas berikutnya dan ubah Tahun Ajaran ${esc(t)} menjadi ${esc(n)}? Disarankan mengunduh Cadangan data terlebih dahulu (menu Pengaturan).`,()=>{L.forEach(x=>{x.kelas=nxKelas(x.kelas);x.tp=n});save();Q.tp=n;Q.lv='';route();toast(L.length+' siswa naik kelas · Tahun Ajaran '+n)},'Ya, naikkan')}
+
 /* ---------- Halaman publik (tanpa login) ---------- */
 function pubFrame(t,sub,body){$('#nav').innerHTML='';$('#app').innerHTML=`<div class="lgn"><div class="card"><div style="text-align:center;margin-bottom:12px"><div class="logo" style="width:84px;height:84px;margin:0 auto 12px;font-size:42px;border-radius:24px;overflow:hidden${DB.set.logo?';background:transparent':''}">${lgI()}</div><h2>${t}</h2><p class="sub">${SKL()}${sub?'<br>'+sub:''}</p></div>${body}<p style="text-align:center;margin:14px 0 0"><a class="lk" href="#" onclick="location.hash='';route();return false">← Kembali ke halaman login</a></p></div></div>`}
 function pubThanks(m){pubFrame('Terima kasih 🎉','',`<p style="text-align:center">${m}</p><button style="width:100%" onclick="route()">Isi formulir lagi</button>`)}
-function pubDaftar(){const E=ekskulList();
- if(!E.length)return pubFrame('Pendaftaran Ekstrakurikuler','',`<p class="sub" style="text-align:center">Pendaftaran belum dibuka. Hubungi pembina kesiswaan.</p>`);
- pubFrame('Pendaftaran Ekstrakurikuler','Formulir pendaftaran daring',`<form id="pf"><label>NIS</label><input name="nis" required inputmode="numeric" autocomplete="off"><label>Nama Lengkap</label><input name="nama" required><label>Kelas</label><input name="kelas" placeholder="mis. X-1"><label>Ekstrakurikuler Pilihan</label><select name="ekskul">${E.map(x=>`<option>${esc(x)}</option>`).join('')}</select><label>No. HP / WhatsApp</label><input name="hp" type="tel"><label>Alasan / Motivasi</label><textarea name="alasan" rows="3"></textarea><p id="pe" style="color:var(--er);min-height:20px;margin:8px 0 0;font-size:13px"></p><button style="width:100%">Kirim Pendaftaran</button></form>`);
- $('#pf').onsubmit=e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target)),er=t=>{$('#pe').textContent=t},nis=o.nis.trim();
-  const s=DB.siswa.find(x=>String(x.nis).trim()==nis);
-  if(DB.siswa.length&&!s)return er('NIS tidak ditemukan. Periksa kembali NIS Anda.');
-  if(DB.ksdaftar.some(d=>String(d.nis).trim()==nis&&d.ekskul==o.ekskul))return er('Anda sudah mendaftar pada ekskul ini.');
-  DB.ksdaftar.push({id:uid(),tanggal:today(),nis,nama:s?s.nama:o.nama.trim(),kelas:s?s.kelas:o.kelas.trim(),ekskul:o.ekskul,hp:o.hp.trim(),alasan:o.alasan.trim(),status:'Menunggu'});save();pubThanks('Pendaftaran Anda telah diterima dan menunggu konfirmasi pembina.')}}
-function pubAlumni(){pubFrame('Penelusuran Alumni & Karir','Mohon isi data terbaru Anda',`<form id="pf"><label>Nama Lengkap</label><input name="nama" required><label>Tahun Lulus</label><input name="tahun" type="number" min="1980" max="2100" required><label>Nomor WhatsApp Aktif</label><input name="wa" type="tel" required><label>Domisili / Tempat Tinggal</label><input name="domisili"><label>Kegiatan Saat Ini</label><select name="status">${KALS.map(x=>`<option>${x}</option>`).join('')}</select><label>Nama Kampus &amp; Prodi / Perusahaan / Usaha</label><input name="instansi"><button style="width:100%;margin-top:14px">Kirim Data</button></form>`);
- $('#pf').onsubmit=e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));o.tahun=+o.tahun;DB.ksalu.push({id:uid(),...o,ket:'Diisi mandiri oleh alumni'});save();pubThanks('Data Anda telah tersimpan. Terima kasih telah memperbarui informasi alumni.')}}
-const PUB={'daftar-ekskul':pubDaftar,'tracer-alumni':pubAlumni};
+function pubAlumni(st,keep){st=st||'Kuliah';const r={...(keep||{}),status:st},fl=KF.ksalu.fx(st).filter(f=>f[0]!='ket');
+ pubFrame('Penelusuran Alumni & Karir','Mohon isi data terbaru Anda',`<form id="pf">${fl.map(f=>ksInp(f,r)).join('')}<button style="width:100%;margin-top:14px">Kirim Data</button></form>`);
+ $('#pf').onsubmit=e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target)),miss=fl.find(f=>f[4]&&!String(o[f[0]]||'').trim());if(miss)return toast(miss[1]+' wajib diisi');o.tahun=+o.tahun;DB.ksalu.push({id:uid(),...o,ket:'Diisi mandiri oleh alumni'});save();pubThanks('Data Anda telah tersimpan. Terima kasih telah memperbarui informasi alumni.')}}
+const PUB={'tracer-alumni':()=>pubAlumni()};
+
+
+/* ---------- Upload Excel / Word (Kesiswaan) ---------- */
+const KX={ksstr:[['urut','No. Urut'],['jabatan','Jabatan'],['nama','Nama'],['nip','NIP / ID'],['tugas','Tugas Pokok']],
+ kspro:[['kegiatan','Kegiatan / Program'],['bidang','Bidang'],['waktu','Waktu Pelaksanaan'],['sasaran','Sasaran'],['pj','Penanggung Jawab'],['anggaran','Anggaran'],['status','Status'],['ket','Keterangan']],
+ ksorg:[['jenis','Jenis Organisasi'],['nama','Nama Organisasi'],['pembina','Pembina'],['ketua','Ketua'],['deskripsi','Deskripsi / Program Unggulan']],
+ ksjadwal:[['ekskul','Nama Ekstrakurikuler'],['hari','Jadwal Latihan (Hari)'],['waktu','Waktu'],['tempat','Tempat'],['deskripsi','Deskripsi / Program Unggulan'],['pengurus','Nama Pengurus']],
+ ksgiat:[['jenis','Jenis Kegiatan'],['nama','Nama Kegiatan'],['tanggal','Tanggal'],['tempat','Tempat'],['ket','Uraian Singkat'],['video','Link Video / Album']],
+ ksprs:[['tanggal','Tanggal'],['nama','Nama Siswa / Tim'],['kelas','Kelas'],['lomba','Nama Lomba / Kejuaraan'],['bidang','Bidang'],['tingkat','Tingkat'],['juara','Peringkat / Juara'],['penyelenggara','Penyelenggara'],['pembina','Guru Pembina'],['ket','Keterangan']],
+ ksatur:[['kategori','Kategori'],['judul','Judul'],['isi','Isi / Uraian'],['link','Link Dokumen']]};
+const ksKX=(k,st)=>k=='ksalu'?[['nama','Nama Lengkap'],['tahun','Tahun Lulus'],['wa','Nomor WhatsApp'],['domisili','Domisili / Tempat Tinggal'],...(KAS[st]||[]).map(f=>[f[0],f[1]]),['ket','Keterangan']]:KX[k];
+const nrm=v=>String(v??'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function kxVal(v,t){if(t=='date'){if(v instanceof Date)return ld(v);const x=String(v??'').trim();if(/^\d{4}-\d{2}-\d{2}/.test(x))return x.slice(0,10);const m=x.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');if(/^\d{5}(\.\d+)?$/.test(x)&&+x>20000)return new Date(Math.round((+x-25569)*864e5)).toISOString().slice(0,10);return x}
+ if(t=='num'){const n=parseFloat(String(v).replace(',','.'));return isNaN(n)?'':n}return String(v??'').trim()}
+function ksIngest(k,rows,pre,st){const cols=ksKX(k,st),m=KF[k],fl=m.fx?m.fx(st):m.f,tp=key=>(m.f.find(f=>f[0]==key)||[])[2];let hi=-1,map=null;
+ for(let i=0;i<Math.min(rows.length,5);i++){const mm=rows[i].map(c=>{const n=nrm(c),j=n?cols.findIndex(x=>nrm(x[1])==n||nrm(x[0])==n):-1;return j<0?null:cols[j][0]});if(mm.filter(Boolean).length>=2){hi=i;map=mm;break}}
+ if(!map)map=cols.map(c=>c[0]);let n=0,sk=0;const add=[];
+ rows.forEach((r,ri)=>{if(ri<=hi||!r.some(v=>String(v).trim()!==''))return;const o={...(pre||{})};
+  map.forEach((key,j)=>{if(!key||j>=r.length)return;const v=kxVal(r[j],tp(key));if(v!=='')o[key]=v});
+  if(k=='ksstr'&&o.nama&&!o.nip){const g=DB.guru.find(x=>String(x.nama).trim().toLowerCase()==String(o.nama).toLowerCase());if(g)o.nip=g.nip}
+  if(k=='kspro'){o.tp=o.tp||curTP();o.status=o.status||'Direncanakan'}
+  if(fl.some(f=>f[4]&&!String(o[f[0]]??'').trim())){sk++;return}add.push({id:uid(),...o});n++});
+ if(!n)return toast('Tidak ada baris yang dapat diimpor'+(sk?' ('+sk+' baris tidak lengkap)':''));
+ DB[k].push(...add);save();dlg.close();route();toast(n+' data diimpor'+(sk?', '+sk+' baris dilewati karena kolom wajib kosong':''))}
+function ksUpCols(k){const e=$('#xcol'),s=$('#xst'),c=ksKX(k,s?s.value:'');if(!e)return;e.innerHTML='Kolom dikenali dari baris judul (urutan bebas); tanpa baris judul, gunakan urutan ini:<br><b>'+c.map(x=>esc(x[1])).join(', ')+'</b><br><small>Kolom bertanda wajib: '+KF[k].f.filter(f=>f[4]&&c.some(x=>x[0]==f[0])).map(f=>esc(f[1])).join(', ')+'. Format tanggal: dd/mm/yyyy.'+(KF[k].f.some(f=>f[2]=='foto')?' Foto / Logo ditambahkan lewat tombol Ubah.':'')+'</small>'}
+function ksUp(k,pre){if(!isKs())return toast('Anda tidak memiliki akses');pre=pre||{};const al=k=='ksalu';
+ dlg.innerHTML=`<h3>Upload Excel – ${esc(KF[k].t)}</h3>${al?`<label>Jenis kegiatan alumni</label><select id="xst" onchange="ksUpCols('${k}')">${KALS.map(x=>`<option ${x==(pre.status||'Kuliah')?'selected':''}>${x}</option>`).join('')}</select>`:''}<p class="sub" id="xcol"></p><div class="tools"><button type="button" class="g s" onclick="ksTpl('${k}')">⬇ Unduh template Excel</button></div><label>Pilih file (.xlsx / .xls / .csv)</label><input type="file" id="xf" accept=".xlsx,.xls,.csv,.txt"><div class="row"><button type="button" class="g" onclick="dlg.close()">Tutup</button></div>`;
+ ksUpCols(k);if(!dlg.open)dlg.showModal();
+ $('#xf').onchange=e=>{const f=e.target.files[0];if(!f)return;const st=al?$('#xst').value:'';xl(f,rows=>ksIngest(k,rows,al?{...pre,status:st}:pre,st))}}
+function ksTpl(k){if(!window.XLSX)return toast('Pustaka Excel belum termuat (butuh internet)');const s=$('#xst'),st=s?s.value:'',c=ksKX(k,st),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([c.map(x=>x[1])]),'Data');XLSX.writeFile(wb,'template-'+k+(st?'-'+st:'')+'.xlsx')}
+function ksWord(k,pre){if(!isKs())return toast('Anda tidak memiliki akses');pre=pre||{};
+ dlg.innerHTML=`<h3>Upload Word – ${esc(KF[k].t)}</h3><p class="sub">Unggah file <b>.docx</b> yang berisi <b>tabel</b> dengan baris judul. Kolom dikenali dari judul:<br><b>${ksKX(k,'').map(x=>esc(x[1])).join(', ')}</b>${k=='ksstr'?'<br><small>NIP / ID terisi otomatis bila Nama sama dengan Data Guru.</small>':'<br><small>Tahun Pelajaran: '+esc(pre.tp||curTP())+'. Tanpa tabel, setiap paragraf menjadi satu program.</small>'}</p><input type="file" id="xf" accept=".docx"><p id="xe" style="color:var(--er);min-height:18px;margin:8px 0 0;font-size:13px"></p><div class="row"><button type="button" class="g" onclick="dlg.close()">Tutup</button></div>`;if(!dlg.open)dlg.showModal();
+ $('#xf').onchange=e=>{const f=e.target.files[0],er=t=>{$('#xe').textContent=t};if(!f)return;if(!/\.docx$/i.test(f.name))return er('Gunakan file .docx (Word 2007 ke atas).');if(!window.mammoth)return er('Pembaca Word belum termuat. Periksa koneksi internet lalu muat ulang halaman.');
+  const fr=new FileReader();fr.onload=()=>mammoth.convertToHtml({arrayBuffer:fr.result}).then(res=>{const d=new DOMParser().parseFromString(res.value,'text/html'),t=d.querySelector('table');let rows;
+   if(t)rows=[...t.rows].map(r=>[...r.cells].map(c=>c.textContent.trim()));
+   else if(k=='kspro')rows=[...d.querySelectorAll('p,li')].map(x=>[x.textContent.trim()]).filter(x=>x[0]);
+   else return er('Tabel tidak ditemukan di file Word. Susun data dalam bentuk tabel dengan baris judul.');
+   ksIngest(k,rows,pre,'')}).catch(()=>er('File Word tidak dapat dibaca.'));fr.readAsArrayBuffer(f)}}
+
+/* ---------- Migrasi data Kesiswaan ---------- */
+function ksMig(){DB.ksjadwal=DB.ksjadwal||[];
+ (DB.ksgiat||[]).forEach(g=>{if(g.jenis=='Campus Expo')g.jenis='Career Days'});
+ (DB.ksalu||[]).forEach(a=>{if(a.status=='Studi Lanjutan')a.status='Kuliah';if(a.status=='Kuliah'&&!a.pt&&a.instansi)a.pt=a.instansi;if(a.status=='Berwirausaha'&&!a.usaha&&a.instansi)a.usaha=a.instansi});
+ (DB.ksorg||[]).forEach(o=>{if(o.hari||o.jam||o.tempat){if(o.jenis=='Ekstrakurikuler'&&!DB.ksjadwal.some(j=>j.ekskul==o.nama&&j.hari==o.hari))DB.ksjadwal.push({id:uid(),ekskul:o.nama,hari:o.hari||'',waktu:o.jam||'',tempat:o.tempat||'',deskripsi:o.deskripsi||'',pengurus:o.ketua||'',foto:o.foto||''});delete o.hari;delete o.jam;delete o.tempat}})}
+
+/* ---------- Perwalian & BK ---------- */
+const gBy=s=>DB.guru.filter(g=>String(g.status||'').split(', ').includes(s)).sort((a,b)=>String(a.nama).localeCompare(String(b.nama)));
+function perwalian(){const G=[['Wali Kelas','🏫'],['Guru Wali','🤝'],['Guru BK','💬']],
+ sec=([s,i])=>{const L=gBy(s);return ksSec(`${i} ${s} (${L.length})`,'',`<div class="tw"><table><thead><tr><th>No</th><th>Nama</th><th>NIP / ID</th><th>Status Lainnya</th></tr></thead><tbody>${L.map((g,n)=>`<tr><td>${n+1}</td><td>${esc(g.nama)}</td><td>${esc(g.nip||'-')}</td><td>${String(g.status||'').split(', ').filter(x=>x&&x!=s).map(badge).join(' ')||'-'}</td></tr>`).join('')||`<tr><td colspan="4" class="empty">Belum ada guru berstatus ${s}. Atur Status pada menu Data Guru.</td></tr>`}</tbody></table></div>`)};
+ $('#app').innerHTML=`<h2 class="np">🤝 Perwalian &amp; BK</h2><p class="sub np">Wali Kelas, Guru Wali, dan Guru BK. Nama dan NIP diambil otomatis dari Data Guru sesuai Status.</p>
+ <div class="tools np"><button onclick="ksPrint('Perwalian & BK')">🖨 Cetak PDF</button>${isAdm()?`<button class="g" onclick="location.hash='guru'">Kelola Data Guru</button>`:''}</div>${ksPH('Perwalian & BK')}
+ <div class="grid">${G.map(([s,i])=>`<div class="stat"><b>${gBy(s).length}</b><span>${i} ${s}</span></div>`).join('')}</div>${G.map(sec).join('')}`}
 
 /* ---------- Router submenu ---------- */
 function kesiswaan(){const sub=location.hash.slice(1).split('/')[1],f={profil:ksProfil,organisasi:ksOrg,kegiatan:ksGiat,prestasi:ksPrs,layanan:ksLay,alumni:ksAlu,unduhan:ksUnd}[sub];f?f():ksDash()}
 
-const _lg=login;login=function(){_lg.apply(this,arguments);const c=document.querySelector('.lgn .card');if(c)c.insertAdjacentHTML('beforeend','<p style="text-align:center;margin:14px 0 0;font-size:13px"><a class="lk" href="#daftar-ekskul">Pendaftaran Ekskul Siswa</a> · <a class="lk" href="#tracer-alumni">Formulir Alumni</a></p>')};
-const R={dashboard:['Dashboard',dash],guru:['Data Guru',()=>pg('guru')],siswa:['Data Siswa',()=>pg('siswa')],kesiswaan:['Kesiswaan',kesiswaan],deteksi:['Deteksi Dini',dd],absensi:['Absensi',absensi],jadwal:['Jadwal Konseling',()=>pg('jadwal')],konseling:['Konseling Siswa',()=>pg('konseling')],pembinaan:['Pembinaan Siswa',()=>pg('bina')],catatan:['Catatan Siswa',cat],grafik:['Analisis Grafik',ag],laporan:['Laporan',lap],pengaturan:['Pengaturan',pengaturan]};
+const _lg=login;login=function(){_lg.apply(this,arguments);const c=document.querySelector('.lgn .card');if(c)c.insertAdjacentHTML('beforeend','<p style="text-align:center;margin:14px 0 0;font-size:13px"><a class="lk" href="#tracer-alumni">Formulir Alumni</a></p>')};
+const R={dashboard:['Dashboard',dash],guru:['Data Guru',()=>pg('guru')],siswa:['Data Siswa',()=>pg('siswa')],kesiswaan:['Kesiswaan',kesiswaan],perwalian:['Perwalian & BK',perwalian],deteksi:['Deteksi Dini',dd],absensi:['Absensi',absensi],jadwal:['Jadwal Konseling',()=>pg('jadwal')],konseling:['Konseling Siswa',()=>pg('konseling')],pembinaan:['Pembinaan Siswa',()=>pg('bina')],catatan:['Catatan Siswa',cat],grafik:['Analisis Grafik',ag],laporan:['Laporan',lap],pengaturan:['Pengaturan',pengaturan]};
 let CUR='';
 function route(){brand();const h0=location.hash.slice(1).split('/')[0];if(PUB[h0]){PUB[h0]();return}if(!SES){login();return}const adm=SES.role=='admin',h=h0||'dashboard',k=R[h]&&allow(h)?h:Object.keys(R).find(allow);
  $('#nav').innerHTML=Object.entries(R).filter(([x])=>allow(x)).map(([x,v])=>`<a href="#${x}" class="${x==k?'on':''}">${v[0]}</a>`).join('')+`<span class="us">👤 ${esc(SES.nama)} · ${adm?'Admin':esc(SES.status)} <button class="g s" onclick="logout()">Keluar</button></span>`;CUR=k;R[k][1]()}
