@@ -38,6 +38,7 @@ th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)
 .bd{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;background:var(--sel);color:var(--pr)}
 .bd.ok{background:#16A34A22;color:var(--ok)}.bd.wr{background:#D9770622;color:var(--wr)}.bd.er{background:#DC262622;color:var(--er)}
 a.lk{color:var(--pr);font-weight:600;cursor:pointer}
+.fth{width:46px;height:46px;object-fit:cover;border-radius:8px;border:1px solid var(--bd);cursor:pointer;display:block}
 dialog{border:0;border-radius:18px;padding:20px;width:min(560px,94vw);background:var(--card);color:var(--tx);max-height:90vh}dialog::backdrop{background:#0008}
 label{display:block;font-size:12px;font-weight:600;color:var(--mut);margin:10px 0 4px}.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 .empty{padding:28px;text-align:center;color:var(--mut)}.ph,.sign{display:none}
@@ -203,7 +204,7 @@ guru:{t:'Data Guru',f:[['nama','Nama Lengkap','text'],['nip','NIP / ID','text'],
 siswa:{t:'Data Siswa',f:[['nis','NIS','text'],['nisn','NISN','text'],['nama','Nama Siswa','text'],['kelas','Kelas','text'],['tp','Tahun Ajaran (isi manual, mis. 2026/2027)','text'],['jk','Jenis Kelamin','sel',['L','P']],['ayah','Nama Ayah','text'],['ibu','Nama Ibu','text'],['hpayah','No. HP Ayah','text'],['hpibu','No. HP Ibu','text'],['alamat','Alamat','area']],c:['nis','nisn','nama','kelas','jk','ayah','ibu','hpayah','hpibu','poin','tp']},
 konseling:{t:'Konseling Siswa',f:[['tanggal','Tanggal','date'],['siswa','Siswa','sis'],['layanan','Jenis Layanan','sel',LAY],['bidang','Bidang','sel',BID],['masalah','Permasalahan','area'],['teknik','Pendekatan & Teknik','selp',TEKK,0],['hasil','Hasil / Rencana Aksi Siswa','area'],['tl','Tindak Lanjut','area'],['status','Status','sel',['Proses','Tindak Lanjut','Selesai']]],c:['tanggal','siswa','kelas','layanan','bidang','masalah','teknik','hasil','tl','status']},
 pos:{t:'Perilaku Positif',f:[['tanggal','Tanggal','date'],['kelasf','Kelas','kpl'],['siswa','Nama Siswa','sis'],['jenis','Kategori','cat'],['poin','Poin','num'],['status','Status','sel',SP],['ket','Keterangan','area']],c:['tanggal','siswa','kelas','jenis','poin','status']},
-neg:{t:'Perilaku Negatif',f:[['tanggal','Tanggal','date'],['kelasf','Kelas','kpl'],['siswa','Nama Siswa','sis'],['jenis','Jenis Pelanggaran','cat'],['poin','Poin','num'],['status','Status','sel',SN],['ket','Keterangan','area']],c:['tanggal','siswa','kelas','jenis','poin','status']},
+neg:{t:'Perilaku Negatif',f:[['tanggal','Tanggal','date'],['kelasf','Kelas','kpl'],['siswa','Nama Siswa','sis'],['jenis','Jenis Pelanggaran','cat'],['poin','Poin','num'],['status','Status','sel',SN],['ket','Keterangan','area'],['foto','Foto Kejadian / Bukti (opsional)','foto']],c:['tanggal','siswa','kelas','jenis','poin','status','foto']},
 pres:{t:'Poin Prestasi',f:[['tanggal','Tanggal','date'],['kelasf','Kelas','kpl'],['siswa','Nama Siswa','sis'],['jenis','Prestasi','cat'],['tingkat','Tingkat','sel',['Sekolah','Kecamatan','Kabupaten','Provinsi','Nasional','Internasional']],['poin','Poin','num'],['status','Status','sel',SP],['ket','Keterangan','area']],c:['tanggal','siswa','kelas','jenis','tingkat','poin','status']},
 bina:{t:'Pembinaan Siswa',f:[['tanggal','Tanggal','date'],['siswa','Nama Siswa','sis'],['kelas','Kelas','kls'],['masalah','Uraian Masalah / Kondisi','area'],['tl','Tindak Lanjut / Kesepakatan','area'],['pembinaan','Pembinaan','pb']],c:['tanggal','siswa','kelas','masalah','tl','pembinaan']},
 jadwal:{t:'Jadwal Konseling',f:[['tanggal','Tanggal','date'],['waktu','Waktu','time'],['kelasf','Kelas','kpl'],['siswa','Nama Siswa','sis'],['layanan','Jenis Layanan','selp',['Layanan Dasar','Layanan Responsif','Perencanaan Individual']],['teknik','Teknik Konseling','selp',['A. Pendekatan Berorientasi Kognitif & Perilaku','B. Pendekatan Humanistik & Eksistensial','C. Pendekatan Psikodinamika & Masa Lalu','D. Pendekatan Postmodern & Solusi Singkat','E. Pendekatan Khusus & Ekspresif']],['topik','Topik Masalah','area'],['tl','Status Tindak Lanjut','selp',['Terlaksana','Sesi Berikutnya','Konsultasi','Kolaborasi','Kunjungan Rumah','Alih Tangan Kasus']]],c:['tanggal','waktu','siswa','layanan','teknik','topik','tl']}};
@@ -211,12 +212,13 @@ const sum=(a,id)=>a.filter(x=>x.siswa==id).reduce((t,x)=>t+(+x.poin||0),0),pp=id
 function psy(id){const n=pn(id);return n<20?['Baik','ok']:n<=30?['Perlu Pembinaan','wr']:n<=50?['Perlu Pendekatan','wr']:n<=70?['Perlu Perhatian','er']:n<=90?['Perlu Pendampingan','er']:['Perlu Perhatian Khusus','er']}
 const BC={Selesai:'ok',Terlaksana:'ok','Sesi Berikutnya':'wr','Alih Tangan Kasus':'er',Terverifikasi:'ok',Proses:'wr',Terjadwal:'wr','Dalam Pembinaan':'wr','Tindak Lanjut':'er','Belum Ditangani':'er',Batal:'er'};
 const badge=v=>`<span class="bd ${BC[v]||''}">${esc(v)}</span>`;
-const CN={nis:'NIS',nisn:'NISN',nama:'Nama',kelas:'Kelas',jk:'L/P',tp:'Tahun Ajaran',ayah:'Ayah',ibu:'Ibu',hpayah:'HP Ayah',hpibu:'HP Ibu',poin:'Poin',tanggal:'Tanggal',siswa:'Siswa',layanan:'Layanan',bidang:'Bidang',status:'Status',waktu:'Waktu',perlu:'Keperluan',nip:'NIP / ID',masalah:'Permasalahan',ket:'Keterangan',tingkat:'Tingkat'};
+const CN={nis:'NIS',nisn:'NISN',nama:'Nama',kelas:'Kelas',jk:'L/P',tp:'Tahun Ajaran',ayah:'Ayah',ibu:'Ibu',hpayah:'HP Ayah',hpibu:'HP Ibu',poin:'Poin',tanggal:'Tanggal',siswa:'Siswa',layanan:'Layanan',bidang:'Bidang',status:'Status',waktu:'Waktu',perlu:'Keperluan',nip:'NIP / ID',masalah:'Permasalahan',ket:'Keterangan',tingkat:'Tingkat',foto:'Foto'};
 const JN={siswa:'Nama Siswa',layanan:'Jenis Layanan',teknik:'Teknik Konseling',topik:'Topik Masalah',tl:'Status Tindak Lanjut'};
 const SPLIT=['bina','konseling','pos','neg','pres'];const BN={siswa:'Nama Siswa',masalah:'Uraian Masalah / Kondisi',tl:'Tindak Lanjut / Kesepakatan',pembinaan:'Pembinaan'};
 const KN={teknik:'Pendekatan & Teknik',hasil:'Hasil / Rencana Aksi Siswa',tl:'Tindak Lanjut',masalah:'Permasalahan'};
 const colName=(c,k)=>k=='konseling'&&KN[c]?KN[c]:k=='jadwal'&&JN[c]?JN[c]:c=='siswa'&&SPLIT.includes(k)?'Nama Siswa':k=='bina'&&BN[c]?BN[c]:c=='jenis'?(k=='pos'?'Kategori':k=='pres'?'Prestasi':'Pelanggaran'):c=='poin'&&k=='siswa'?'Poin (+ / ★ / −)':CN[c]||c;
 function cell(k,c,r){
+ if(c=='foto')return r.foto?`<img class="fth" src="${esc(r.foto)}" alt="Foto" onclick="fotoLihat('${r.id}')">`:'-';
  if(c=='siswa')return `<a class="lk" onclick="prof('${r.siswa}')">${esc(sis(r.siswa).nama||'—')}</a>${SPLIT.includes(k)?'':` <small style="color:var(--mut)">${esc(sis(r.siswa).kelas||'')}</small>`}`;
  if(c=='pembinaan')return r.pembinaan?`<span class="bd">Pembinaan ${esc(r.pembinaan)}</span>`:'-';
  if(c=='nama'&&k=='siswa')return `<a class="lk" onclick="prof('${r.id}')">${esc(r.nama)}</a>`;
@@ -229,7 +231,7 @@ function cell(k,c,r){
  return esc(r[c]);}
 let Q={};
 function tbl(k){const m=M[k],q=(Q[k]||'').toLowerCase();
- let rows=DB[k].filter(r=>k=='siswa'?sfilt(r,q):k=='guru'?(!q||(r.nama+' '+r.nip).toLowerCase().includes(q)||String(r.nip).replace(/\s/g,'').includes(q.replace(/\s/g,''))):(!q||(JSON.stringify(r)+(sis(r.siswa).nama||'')).toLowerCase().includes(q)));
+ let rows=DB[k].filter(r=>k=='siswa'?sfilt(r,q):k=='guru'?(!q||(r.nama+' '+r.nip).toLowerCase().includes(q)||String(r.nip).replace(/\s/g,'').includes(q.replace(/\s/g,''))):(!q||(JSON.stringify({...r,foto:0})+(sis(r.siswa).nama||'')).toLowerCase().includes(q)));
  rows.sort((a,b)=>k=='siswa'?(a.kelas+a.nama).localeCompare(b.kelas+b.nama):(b.tanggal||b.nama||'').localeCompare(a.tanggal||a.nama||''));
  return `<div class="tools np"><input id="q" placeholder="${k=='siswa'?'Cari nama atau kelas…':k=='guru'?'Cari nama atau NIP / ID…':'Cari…'}" value="${esc(Q[k]||'')}">${canW(k)?`<button onclick="bukaForm('${k}')">+ Tambah ${k=='pos'||k=='neg'||k=='pres'?'Catatan':'Data'}</button>`:''}${k=='pos'||k=='neg'||k=='pres'?'<button class="g" onclick="cetakCatatan()">🖨 Cetak PDF</button>':''}${k=='jadwal'?'<button class="g" onclick="cetakJadwal()">🖨 Cetak PDF</button>':''}${k=='siswa'?`${canW('siswa')?'<button class="g" onclick="imp(\'siswa\')">Impor Excel</button><button class="g" onclick="naikKelas()">⬆ Naik Kelas</button>':''}${sx()}`:''}${k=='guru'?`<button class="g" onclick="imp('guru')">Impor Excel</button><button class="g" onclick="xlsK()">Ekspor Excel</button>${DB.guru.length?'<button class="d" style="background:#DC262622" onclick="delAllGuru()">🗑 Hapus Semua</button>':''}`:''}</div>
  <div class="tw"><table><thead><tr><th>No</th>${m.c.map(c=>`<th>${colName(c,k)}</th>`).join('')}${canW(k)?'<th class="np">Aksi</th>':''}</tr></thead><tbody>
@@ -254,6 +256,7 @@ function bukaForm(k,id){if(!canW(k)){toast('Anda tidak memiliki akses untuk menu
   else if(t=='sel')h=`<select name="${n}">${(!v||o.includes(v)?o:[v,...o]).map(x=>`<option ${x==v?'selected':''}>${x}</option>`).join('')}</select>`;
   else if(t=='sis')h=`<select name="${n}">${DB.siswa.filter(s=>!hasK||s.kelas==selK).sort((a,b)=>(a.kelas+a.nama).localeCompare(b.kelas+b.nama)).map(s=>`<option value="${s.id}" ${s.id==v?'selected':''}>${esc(s.nama)} (${esc(s.kelas)})</option>`).join('')}</select>`;
   else if(t=='cat')h=`<input name="${n}" list="dl" value="${esc(v)}" autocomplete="off" required placeholder="Pilih dari daftar atau ketik sendiri"><datalist id="dl">${L.map(x=>`<option value="${esc(x.nama)}">${x.poin} poin</option>`).join('')}</datalist>`;
+  else if(t=='foto')h=`<input type="file" id="ff" accept="image/png,image/jpeg,.png,.jpg,.jpeg,.heic,.heif" onchange="fotoPilih(this)"><input type="hidden" name="${n}" id="fv" value="${esc(v)}"><div id="fp" style="margin-top:8px">${v?fotoPrev(v):''}</div><p class="sub" style="margin:4px 0 0;font-size:12px">PNG, JPG, JPEG, atau HEIC. Foto otomatis diperkecil hingga di bawah 100 KB.</p>`;
   else if(t=='area')h=`<textarea name="${n}" rows="3">${esc(v)}</textarea>`;
   else h=`<input name="${n}" type="${t=='num'?'number':t}" value="${esc(v)}" ${n=='nama'||t=='date'?'required':''} ${n=='tp'?'list="dltp" autocomplete="off" placeholder="mis. 2026/2027"':''}>${n=='tp'?`<datalist id="dltp">${[...new Set([...tpList(),nxTP(curTP())])].filter(Boolean).map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`:''}`;
   return `<label>${l}</label>${h}`};
@@ -262,14 +265,41 @@ function bukaForm(k,id){if(!canW(k)){toast('Anda tidak memiliki akses untuk menu
  fm.onsubmit=e=>{const fd=new FormData(e.target),o=Object.fromEntries(fd);m.f.filter(f=>f[2]=='multi').forEach(f=>o[f[0]]=fd.getAll(f[0]).join(', '));if(m.f.some(f=>f[2]=='sis')&&!o.siswa&&!r.siswa){e.preventDefault();toast('Pilih nama siswa terlebih dahulu');return}if(k=='bina'){const sid=o.siswa||r.siswa,n=+(o.pembinaan||r.pembinaan||0),used=DB.bina.filter(x=>x.siswa==sid&&x.id!=id).map(x=>+x.pembinaan).filter(Boolean),nx=[1,2,3,4,5,6,7,8,9,10].find(v=>!used.includes(v));
  if(!n||used.includes(n)||(!id&&n!=nx)){e.preventDefault();toast(!nx&&!id?'Siswa ini sudah mencapai Pembinaan 10':used.includes(n)?'Pembinaan '+n+' sudah pernah dilakukan siswa ini':'Pembinaan berikutnya harus Pembinaan '+nx);return}
  o.siswa=sid;o.pembinaan=n}
+ if(m.f.some(f=>f[2]=='foto')&&!o.foto&&!id)delete o.foto;
  if(id)Object.assign(r,o);else DB[k].push({id:uid(),...o});save();route()}}
+/* ===== Foto Perilaku Negatif: PNG/JPG/JPEG/HEIC, otomatis diperkecil < 100 KB (kualitas JPEG tetap, hanya dimensi yang dikecilkan) ===== */
+const FOTO_MAX=100*1024,FOTO_Q=0.85;
+const isHeic=f=>/image\/hei[cf]/i.test(f.type)||/\.(heic|heif)$/i.test(f.name);
+function loadHeic(){return window.heic2any?Promise.resolve():new Promise((ok,no)=>{const t=document.createElement('script');t.src='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';t.onload=ok;t.onerror=()=>no(Error('Pengubah HEIC gagal dimuat. Periksa koneksi internet.'));document.head.appendChild(t)})}
+const fotoPrev=u=>`<img src="${esc(u)}" alt="Foto" style="max-width:100%;max-height:180px;border-radius:12px;border:1px solid var(--bd)">`;
+const blobUrl=b=>new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.onerror=()=>no(Error('Gagal membaca hasil foto'));fr.readAsDataURL(b)});
+async function decodeImg(b){try{return await createImageBitmap(b)}catch(e){return await new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(b);im.onload=()=>ok(im);im.onerror=()=>no(Error('Foto tidak dapat dibaca'));im.src=u})}}
+async function kompresFoto(file){
+ let blob=file,im;
+ if(isHeic(file)){try{im=await createImageBitmap(file)}catch(e){await loadHeic();let o;try{o=await heic2any({blob:file,toType:'image/jpeg',quality:0.95})}catch(x){throw Error('Foto HEIC tidak dapat dibaca. Ubah ke JPG atau PNG.')}blob=Array.isArray(o)?o[0]:o}}
+ if(!im)im=await decodeImg(blob);
+ const W=im.width||im.naturalWidth,H=im.height||im.naturalHeight;
+ if(blob===file&&file.size<=FOTO_MAX&&/^image\/(jpeg|png)$/i.test(file.type))return {url:await blobUrl(file),size:file.size,w:W,h:H};
+ const enc=async sc=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(W*sc));c.height=Math.max(1,Math.round(H*sc));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',FOTO_Q));return {b,w:c.width,h:c.height}};
+ let sc=Math.min(1,1600/Math.max(W,H)),r=await enc(sc);
+ for(let n=0;n<12&&r.b&&r.b.size>FOTO_MAX;n++){sc*=Math.max(0.5,Math.min(0.95,Math.sqrt(FOTO_MAX*0.92/r.b.size)));r=await enc(sc)}
+ if(!r.b||r.b.size>FOTO_MAX)throw Error('Foto tidak dapat diperkecil hingga di bawah 100 KB');
+ return {url:await blobUrl(r.b),size:r.b.size,w:r.w,h:r.h}}
+async function fotoPilih(i){const f=i.files[0];if(!f)return;const sv=$('#fm .row button:last-child'),pv=$('#fp'),hv=$('#fv');
+ if(!/^image\/(png|jpe?g)$/i.test(f.type)&&!isHeic(f)){toast('Pilih file PNG, JPG, JPEG, atau HEIC');i.value='';return}
+ sv.disabled=true;pv.innerHTML='<span class="sub">Memproses foto…</span>';
+ try{const r=await kompresFoto(f);hv.value=r.url;pv.innerHTML=fotoPrev(r.url)+`<p class="sub" style="margin:4px 0 0;font-size:12px">Ukuran akhir ${Math.round(r.size/1024)} KB (${r.w}×${r.h} px), semula ${Math.round(f.size/1024)} KB</p><button type="button" class="d s" onclick="fotoHapus()">Hapus foto</button>`}
+ catch(e){i.value='';pv.innerHTML=hv.value?fotoPrev(hv.value):'';toast(e.message||'Foto tidak dapat diproses')}
+ sv.disabled=false}
+function fotoHapus(){$('#fv').value='';$('#fp').innerHTML='';$('#ff').value=''}
+function fotoLihat(id){const r=DB.neg.find(x=>x.id==id);if(!r||!r.foto)return;dlg.innerHTML=`<h3>Foto – ${esc(r.jenis)}</h3><p class="sub" style="margin:0 0 8px">${esc(sis(r.siswa).nama||'')} · ${dt(r.tanggal)}</p><img src="${esc(r.foto)}" alt="Foto" style="width:100%;border-radius:12px"><div class="row"><button onclick="dlg.close()">Tutup</button></div>`;dlg.showModal()}
 function ask(m,fn,lbl='Ya, hapus'){dlg.innerHTML=`<h3>${m}</h3><div class="row"><button class="g" onclick="dlg.close()">Batal</button><button id="yes" style="background:var(--er)">${lbl}</button></div>`;dlg.showModal();$('#yes').onclick=()=>{dlg.close();fn()}}
 function del(k,id){if(!canDel(k)){toast('Hanya admin yang dapat menghapus data ini');return}ask('Hapus data ini?',()=>{DB[k]=DB[k].filter(x=>x.id!=id);if(k=='siswa')['konseling','pos','neg','pres','bina','jadwal'].forEach(t=>DB[t]=DB[t].filter(x=>x.siswa!=id));save();route()})}
 function prof(id){const s=sis(id),K=DB.konseling.filter(x=>x.siswa==id),P=DB.pos.filter(x=>x.siswa==id),PR=DB.pres.filter(x=>x.siswa==id),B=DB.bina.filter(x=>x.siswa==id),N=DB.neg.filter(x=>x.siswa==id),ps=psy(id);
  dlg.innerHTML=`<h2>${esc(s.nama)}</h2><p class="sub">Kelas ${esc(s.kelas)} · NIS ${esc(s.nis)} · NISN ${esc(s.nisn)} · ${esc(s.jk)}<br>Ayah: ${esc(s.ayah||'-')} (${esc(s.hpayah||'-')})<br>Ibu: ${esc(s.ibu||'-')} (${esc(s.hpibu||'-')})<br>${esc(s.alamat||'')}</p>
  <p><span class="bd ok">+${pp(id)} positif</span> <span class="bd wr">★${pr(id)} prestasi</span> <span class="bd er">−${pn(id)} negatif</span> <span class="bd ${ps[1]}">${ps[0]}</span></p>
  <h3>Riwayat Konseling (${K.length})</h3>${K.sort((a,b)=>b.tanggal.localeCompare(a.tanggal)).map(x=>`<p style="margin:6px 0"><b>${dt(x.tanggal)}</b> · ${esc(x.layanan)} · ${badge(x.status)}<br>${esc(x.masalah)}</p>`).join('')||'<p class="sub">Belum ada.</p>'}
- <h3>Perilaku Negatif (${N.length})</h3>${N.map(x=>`<p style="margin:6px 0"><b>${dt(x.tanggal)}</b> · ${esc(x.jenis)} (−${esc(x.poin)}) ${badge(x.status)}</p>`).join('')||'<p class="sub">Belum ada.</p>'}
+ <h3>Perilaku Negatif (${N.length})</h3>${N.map(x=>`<p style="margin:6px 0"><b>${dt(x.tanggal)}</b> · ${esc(x.jenis)} (−${esc(x.poin)}) ${badge(x.status)}${x.foto?` <a class="lk" onclick="fotoLihat('${x.id}')">📷 Foto</a>`:''}</p>`).join('')||'<p class="sub">Belum ada.</p>'}
  <h3>Perilaku Positif (${P.length})</h3>${P.map(x=>`<p style="margin:6px 0"><b>${dt(x.tanggal)}</b> · ${esc(x.jenis)} (+${esc(x.poin)})</p>`).join('')||'<p class="sub">Belum ada.</p>'}
  <h3>Poin Prestasi (${PR.length})</h3>${PR.map(x=>`<p style="margin:6px 0"><b>${dt(x.tanggal)}</b> · ${esc(x.jenis)} (${esc(x.tingkat)}, +${esc(x.poin)})</p>`).join('')||'<p class="sub">Belum ada.</p>'}
  <h3>Pembinaan (${B.length})</h3>${B.map(x=>`<p style="margin:6px 0"><b>${dt(x.tanggal)}</b> · Pembinaan ${esc(x.pembinaan||'-')}: ${esc(x.masalah||x.ket||'')}</p>`).join('')||'<p class="sub">Belum ada.</p>'}
@@ -380,7 +410,7 @@ async function dlBackup(){let A={};try{A=LOCAL?(DB.absen||{}):await abFetchAll()
 function restore(f){if(!f)return;const fr=new FileReader();fr.onload=()=>{let d;try{const j=JSON.parse(fr.result);d=j.data||j;if(!Array.isArray(d.siswa)&&!Array.isArray(d.guru))throw 0}catch(e){toast('File cadangan tidak valid');return}
  ask('Ganti seluruh data saat ini dengan isi file cadangan ('+(d.siswa||[]).length+' siswa, '+(d.guru||[]).length+' guru)?',()=>{COLS.forEach(k=>DB[k]=Array.isArray(d[k])?d[k]:[]);DB.set={sekolah:'',kepsek:'',nipk:'',ttd:'',...(d.set||{})};migS();seed();if(d.absen&&LOCAL)DB.absen=d.absen;save();route();toast('Data dipulihkan');if(d.absen&&!LOCAL)abRestore(d.absen).then(()=>toast('Absensi dipulihkan')).catch(e=>toast('Absensi gagal dipulihkan: '+(e.message||e)))},'Ya, pulihkan')};fr.readAsText(f)}
 function importLegacy(){try{const j=JSON.parse(localStorage.getItem('sibk2'));COLS.forEach(k=>(j[k]||[]).forEach(r=>{if(!DB[k].some(x=>x.id==r.id))DB[k].push(r)}));Object.keys(j.set||{}).forEach(x=>{if(!DB.set[x])DB.set[x]=j.set[x]});migS();save();route();toast('Data lama diimpor')}catch(e){toast('Gagal mengimpor data lama')}}
-function csvK(k){const rows=DB[k].map(r=>{const o={...r};if(r.siswa){const s=sis(r.siswa);o.nama_siswa=s.nama||'';o.kelas=s.kelas||''}return o}),ks=[...new Set(rows.flatMap(r=>Object.keys(r)))].filter(x=>x!='id'&&x!='siswa');
+function csvK(k){const rows=DB[k].map(r=>{const o={...r};if(r.siswa){const s=sis(r.siswa);o.nama_siswa=s.nama||'';o.kelas=s.kelas||''}return o}),ks=[...new Set(rows.flatMap(r=>Object.keys(r)))].filter(x=>x!='id'&&x!='siswa'&&x!='foto');
  dlf('data-'+k+'-'+today()+'.csv','\ufeff'+[ks.join(','),...rows.map(r=>ks.map(x=>'"'+String(r[x]??'').replace(/"/g,'""')+'"').join(','))].join('\n'),'text/csv')}
 function pengaturan(){PL=null;let lg=0;try{lg=!LOCAL&&(JSON.parse(localStorage.getItem('sibk2')||'{}').siswa||[]).length}catch(e){}
  const n=COLS.reduce((a,k)=>a+DB[k].length,0);
