@@ -1168,7 +1168,7 @@ function bkDash(){if(!LPS.tp)LPS.tp=curTP();const p=lpPer(LPS.tp,LPS.per),K=lpIn
  <h3 style="margin:16px 0 8px">Penanganan &amp; Pembinaan</h3><div class="grid">${LPM.filter(m=>m.g=='insi').map(card).join('')}</div>
  <div class="two" style="margin-top:14px"><div class="card"><h3>Per jenis layanan</h3>${bars(cnt(K,'layanan',LAY))}</div><div class="card"><h3>Per bidang masalah</h3>${bars(cnt(K,'bidang',BID))}</div></div>
  <div class="card"><h3>Aktivitas terbaru</h3><div class="tw"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Layanan / Tindak lanjut</th><th>Siswa</th><th>Kelas</th><th>Keterangan</th></tr></thead><tbody>${rec.length?rec.map(r=>{const q=lpSs(r[3]);return `<tr><td>${lpFd(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2]||'')}</td><td>${esc(q.n)}</td><td>${esc(q.k)}</td><td>${esc(r[4]||'')}</td></tr>`}).join(''):'<tr><td colspan="6" class="empty">Belum ada aktivitas pada periode ini.</td></tr>'}</tbody></table></div></div>`}
-function bimbingan(sub){sub=sub||location.hash.slice(1).split('/')[1]||'dash';const T=[['dash','Dashboard'],['jadwal','1. Jadwal Konseling'],['konseling','2. Konseling Siswa'],['rutin','3. Pelaksanaan Layanan'],['insi','4. Penanganan & Pembinaan'],['akhir','5. Administrasi & Evaluasi Akhir'],['grafik','6. Grafik Visualisasi']];
+function bimbingan(sub){sub=sub||location.hash.slice(1).split('/')[1]||'dash';const T=[['dash','Dashboard'],['jadwal','1. Jadwal Konseling'],['konseling','2. Konseling Siswa'],['rutin','3. Pelaksanaan Layanan'],['insi','4. Penanganan & Pembinaan'],['grafik','5. Grafik Visualisasi']];
  const tabs=`<div class="lptabs np">${T.map(([k,t])=>`<button class="${k==sub?'on':'g'}" onclick="location.hash='bimbingan/${k}'">${esc(t)}</button>`).join('')}</div>`;
  let body;
  if(sub=='dash')body=bkDash();
@@ -1176,8 +1176,9 @@ function bimbingan(sub){sub=sub||location.hash.slice(1).split('/')[1]||'dash';co
  else if(sub=='konseling')body=`<h3 class="np" style="margin:0 0 8px">2. Konseling Siswa</h3><p class="sub np">${DB.konseling.length} data tersimpan</p>${tbl('konseling')}`;
  else if(sub=='rutin')body=bkRutin();
  else if(sub=='grafik')body=lpGrafTab();
- else{const g=LPG.find(x=>x[0]==sub)||LPG[0];body=(g[0]=='insi'?bkInsi():'')+`<div class="card"><h3 style="margin:0 0 6px">${esc(g[1])}</h3><p class="sub" style="margin-top:0">Setiap laporan dapat diedit, dicetak sebagai PDF (dengan data otomatis dari aplikasi), atau diganti isinya dengan mengunggah file Word.</p>${LPM.filter(m=>m.g==g[0]).map(lpRow).join('')}</div>`}
- $('#app').innerHTML=`<h2 class="np">🧭 Bimbingan &amp; Konseling</h2><p class="sub np">Dashboard, jadwal dan konseling siswa, laporan layanan, penanganan siswa, evaluasi akhir, dan grafik visualisasi.</p>${tabs}${body}`;if(sub=='jadwal')bindQ('jadwal');else if(sub=='konseling')bindQ('konseling')}
+ else if(sub=='insi')body=bkInsi();
+ else{location.hash='bimbingan/dash';return}
+ $('#app').innerHTML=`<h2 class="np">🧭 Bimbingan &amp; Konseling</h2><p class="sub np">Dashboard, jadwal dan konseling siswa, laporan layanan, penanganan siswa, dan grafik visualisasi.</p>${tabs}${body}`;if(sub=='jadwal')bindQ('jadwal');else if(sub=='konseling')bindQ('konseling')}
 
 /* ---------- Router submenu ---------- */
 function kesiswaan(){const sub=location.hash.slice(1).split('/')[1],f={profil:ksProfil,organisasi:ksOrg,kegiatan:ksGiat,prestasi:ksPrs,layanan:ksLay,alumni:ksAlu,unduhan:ksUnd}[sub];f?f():ksDash()}
